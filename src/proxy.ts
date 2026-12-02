@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { getSupabaseEnv } from "@/lib/env";
+import type { Database } from "@/lib/supabase/database.types";
 
 /**
  * Keeps the Supabase session fresh: if the access token has expired, it is refreshed
@@ -12,7 +13,7 @@ export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
   const { supabaseUrl, supabasePublishableKey } = getSupabaseEnv();
 
-  const supabase = createServerClient(supabaseUrl, supabasePublishableKey, {
+  const supabase = createServerClient<Database>(supabaseUrl, supabasePublishableKey, {
     cookies: {
       getAll() {
         return request.cookies.getAll();

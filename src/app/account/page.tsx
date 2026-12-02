@@ -4,11 +4,12 @@ import { Suspense } from "react";
 
 import { signOut } from "@/app/(auth)/actions";
 import { Button } from "@/components/ui/button";
+import type { Enums } from "@/lib/supabase/database.types";
 import { createClient } from "@/server/supabase";
 
 export const metadata: Metadata = { title: "My account" };
 
-const roleLabels = {
+const roleLabels: Record<Enums<"user_role">, string> = {
   customer: "Customer",
   admin: "Administrator",
   demo_admin: "Demo admin (read-only)",
@@ -37,8 +38,6 @@ async function AccountDetails() {
     .eq("id", auth.claims.sub)
     .single();
 
-  const role = profile?.role as keyof typeof roleLabels | undefined;
-
   return (
     <div className="grid gap-6">
       <dl className="grid gap-4 rounded-lg border p-6 sm:grid-cols-[8rem_1fr]">
@@ -47,7 +46,7 @@ async function AccountDetails() {
         <dt className="text-sm text-muted-foreground">Email</dt>
         <dd>{auth.claims.email}</dd>
         <dt className="text-sm text-muted-foreground">Role</dt>
-        <dd>{role ? roleLabels[role] : "—"}</dd>
+        <dd>{profile ? roleLabels[profile.role] : "—"}</dd>
       </dl>
       <p className="text-muted-foreground">Your bookings will appear here.</p>
       <form action={signOut}>
