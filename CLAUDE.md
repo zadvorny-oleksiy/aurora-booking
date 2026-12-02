@@ -52,7 +52,25 @@ npm run dev           # dev server (http://localhost:3000)
 npm run build         # production build
 npm run check         # lint + typecheck + prettier check — run before every commit
 npm run format        # auto-format
+npm run db:push       # apply new migrations + seed to the linked cloud Supabase project
+npm run db:types      # regenerate src/lib/supabase/database.types.ts from the cloud schema
 ```
+
+## Database (Supabase, cloud project)
+
+- Supabase CLI v3: commands target the **local** stack by default; cloud needs `--remote` (already in the npm scripts).
+- Schema changes = a **new** migration file in `supabase/migrations/` (`YYYYMMDDHHMMSS_name.sql`). Never edit a
+  migration that has been pushed.
+- Roles live in `profiles.role` (`customer` / `admin` / `demo_admin`). New users always get `customer` (DB trigger).
+  Roles are changed only via SQL in the Supabase dashboard — the API cannot update `role` (column privilege).
+- RLS helper functions live in the `private` schema (not exposed through the Data API):
+  `private.is_admin()` for writes, `private.can_read_admin_data()` for admin reads (admin + demo_admin).
+- Guests/customers have no insert/update policies on `bookings`: creating/cancelling goes through validated,
+  rate-limited server code.
+- `src/server/supabase.ts` → `createClient()` acts as the current user (RLS applies). Use the secret key only for
+  narrowly scoped server tasks that RLS cannot express, and say why in a comment.
+- In pages, code that reads cookies/session must be inside `<Suspense>` (`cacheComponents` is on).
+- `middleware.ts` is called `proxy.ts` in Next.js 16; it only refreshes the session, it does not authorize.
 
 ## Conventions
 
