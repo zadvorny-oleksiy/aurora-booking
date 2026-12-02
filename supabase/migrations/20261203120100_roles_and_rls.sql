@@ -47,6 +47,13 @@ as $$
   select coalesce(private.app_role() in ('admin', 'demo_admin'), false);
 $$;
 
+-- Policies run as the calling role, so it needs EXECUTE. Granted explicitly because the
+-- project does not auto-grant API privileges.
+revoke execute on function private.app_role(), private.is_admin(), private.can_read_admin_data()
+  from public;
+grant execute on function private.app_role(), private.is_admin(), private.can_read_admin_data()
+  to anon, authenticated;
+
 -- ---------------------------------------------------------------------------
 -- Create a profile for every new auth user
 -- ---------------------------------------------------------------------------
