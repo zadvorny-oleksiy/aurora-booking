@@ -51,5 +51,6 @@ next-env.d.ts
 /supabase/.temp/
 /supabase/.branches/
 
-# private planning notes (Ukrainian spec), kept out of the public repo
+# private planning notes (Ukrainian), kept out of the public repo
 /project-1-booking-spec.md
+/HANDOFF.md
