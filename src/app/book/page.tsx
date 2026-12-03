@@ -19,6 +19,7 @@ import { staffChoiceSchema } from "@/lib/validation/booking";
 import { addDays, parseIsoDate, zonedDate } from "@/lib/zoned-time";
 import { getAvailability } from "@/server/availability";
 import { getServices, getStaffForService, type Service, type StaffMember } from "@/server/catalog";
+import { getPaymentProvider } from "@/server/payments";
 import { createClient } from "@/server/supabase";
 
 import { BookingForm } from "./booking-form";
@@ -241,6 +242,7 @@ async function TimeStep({
             staffChoice === "any" ? slot.staffIds.map((id) => staffNames.get(id) ?? "") : [],
         }))}
         prefill={prefill}
+        onlinePayments={getPaymentProvider() !== null}
       />
       <p className="text-sm text-muted-foreground">
         Times are shown in the salon&apos;s time zone ({timeZone}).

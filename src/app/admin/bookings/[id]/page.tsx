@@ -7,6 +7,7 @@ import { SelectField } from "@/components/admin/field";
 import { bookingStatusLabels, StatusBadge } from "@/components/admin/status-badge";
 import { getSalonTimeZone } from "@/lib/env";
 import { formatDate, formatPrice, formatTime } from "@/lib/format";
+import { paymentLabel, paymentState } from "@/lib/payment-state";
 import { zonedDate } from "@/lib/zoned-time";
 import { requireAdminArea } from "@/server/admin";
 
@@ -23,7 +24,7 @@ export default async function AdminBookingPage({ params }: PageProps<"/admin/boo
   const { data: booking, error } = await context.supabase
     .from("bookings")
     .select(
-      "id, status, starts_at, ends_at, created_at, cancelled_at, customer_name, customer_email, customer_phone, customer_id, services(name, price_cents), staff(name)",
+      "id, status, starts_at, ends_at, created_at, cancelled_at, customer_name, customer_email, customer_phone, customer_id, services(name, price_cents), staff(name), payments(status, provider)",
     )
     .eq("id", id.data)
     .maybeSingle();
@@ -35,6 +36,13 @@ export default async function AdminBookingPage({ params }: PageProps<"/admin/boo
   const rows: [string, React.ReactNode][] = [
     ["Status", <StatusBadge key="s" status={booking.status} />],
     ["Service", `${booking.services.name} · ${formatPrice(booking.services.price_cents)}`],
+    [
+      "Payment",
+      <span key="pay" className="block first-letter:uppercase">
+        {paymentLabel(paymentState(booking.payments), booking.status === "cancelled")}
+        {booking.payments.length > 0 && ` (${booking.payments[0].provider})`}
+      </span>,
+    ],
     ["Specialist", booking.staff.name],
     ["Date", formatDate(day)],
     ["Time", `${formatTime(booking.starts_at, timeZone)}–${formatTime(booking.ends_at, timeZone)}`],

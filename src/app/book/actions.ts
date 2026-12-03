@@ -5,15 +5,22 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { z } from "zod";
 
-import { createBookingSchema } from "@/lib/validation/booking";
+import { getSiteUrl } from "@/lib/env";
+import { createBookingSchema, paymentMethodSchema } from "@/lib/validation/booking";
 import { createBooking, sendBookingConfirmation } from "@/server/bookings";
+import { getPaymentProvider, startOnlinePayment } from "@/server/payments";
 import { getCurrentUserClaims } from "@/server/supabase";
 
 export type BookingFormState = {
   error?: string;
   fieldErrors?: Record<string, string[] | undefined>;
   /** Values to refill the form after an error. */
-  values?: { customerName?: string; customerEmail?: string; customerPhone?: string };
+  values?: {
+    customerName?: string;
+    customerEmail?: string;
+    customerPhone?: string;
+    paymentMethod?: string;
+  };
   /** Changes on every failed attempt, so the page knows to reload the free slots. */
   attempt?: number;
 };
@@ -37,6 +44,7 @@ export async function submitBooking(
     customerName: formString(formData, "customerName"),
     customerEmail: formString(formData, "customerEmail"),
     customerPhone: formString(formData, "customerPhone"),
+    paymentMethod: formString(formData, "paymentMethod") || "on_site",
   };
   const attempt = (prev.attempt ?? 0) + 1;
 
@@ -46,8 +54,16 @@ export async function submitBooking(
     staffId: formString(formData, "staffId"),
     startsAt: formString(formData, "startsAt"),
   });
-  if (!parsed.success) {
-    return { fieldErrors: z.flattenError(parsed.error).fieldErrors, values, attempt };
+  const paymentMethod = paymentMethodSchema.safeParse(values.paymentMethod);
+  if (!parsed.success || !paymentMethod.success) {
+    return {
+      fieldErrors: {
+        ...(parsed.error && z.flattenError(parsed.error).fieldErrors),
+        ...(paymentMethod.error && { paymentMethod: [paymentMethod.error.issues[0].message] }),
+      },
+      values,
+      attempt,
+    };
   }
 
   const claims = await getCurrentUserClaims();
@@ -72,5 +88,19 @@ export async function submitBooking(
     ),
   );
 
-  redirect(`/book/confirmed/${result.bookingId}`);
+  const confirmationPath = `/book/confirmed/${result.bookingId}`;
+  if (paymentMethod.data === "online" && getPaymentProvider()) {
+    // The slot is already booked; if the payment page cannot be opened, the customer simply pays
+    // at the salon, so the error is logged instead of shown.
+    const paymentUrl = await startOnlinePayment(
+      result.bookingId,
+      `${getSiteUrl()}${confirmationPath}`,
+    ).catch((error) => {
+      console.error("[payments] start checkout:", error);
+      return null;
+    });
+    if (paymentUrl) redirect(paymentUrl);
+  }
+
+  redirect(confirmationPath);
 }

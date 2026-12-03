@@ -82,6 +82,54 @@ export type Database = {
           },
         ];
       };
+      payments: {
+        Row: {
+          amount_cents: number;
+          booking_id: string;
+          created_at: string;
+          currency: string;
+          id: string;
+          paid_at: string | null;
+          provider: string;
+          provider_ref: string | null;
+          status: Database["public"]["Enums"]["payment_status"];
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount_cents: number;
+          booking_id: string;
+          created_at?: string;
+          currency: string;
+          id?: string;
+          paid_at?: string | null;
+          provider: string;
+          provider_ref?: string | null;
+          status?: Database["public"]["Enums"]["payment_status"];
+          updated_at?: string;
+        };
+        Update: {
+          amount_cents?: number;
+          booking_id?: string;
+          created_at?: string;
+          currency?: string;
+          id?: string;
+          paid_at?: string | null;
+          provider?: string;
+          provider_ref?: string | null;
+          status?: Database["public"]["Enums"]["payment_status"];
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "payments_booking_id_fkey";
+            columns: ["booking_id"];
+            isOneToOne: false;
+            referencedRelation: "bookings";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       profiles: {
         Row: {
           created_at: string;
@@ -291,6 +339,7 @@ export type Database = {
     };
     Enums: {
       booking_status: "confirmed" | "completed" | "cancelled" | "no_show";
+      payment_status: "pending" | "paid" | "failed" | "refunded";
       user_role: "customer" | "admin" | "demo_admin";
     };
     CompositeTypes: {
@@ -414,6 +463,7 @@ export const Constants = {
   public: {
     Enums: {
       booking_status: ["confirmed", "completed", "cancelled", "no_show"],
+      payment_status: ["pending", "paid", "failed", "refunded"],
       user_role: ["customer", "admin", "demo_admin"],
     },
   },

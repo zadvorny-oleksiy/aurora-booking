@@ -36,7 +36,7 @@ function details(d: BookingEmailData) {
     ["Specialist", d.staffName],
     ["Date", date],
     ["Time", `${time} (${d.timeZone})`],
-    ["Price", `${formatPrice(d.priceCents)}, paid at the salon`],
+    ["Price", formatPrice(d.priceCents)],
   ] as const;
 }
 

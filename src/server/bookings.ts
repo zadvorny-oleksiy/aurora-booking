@@ -9,6 +9,7 @@ import {
   type BookingEmailData,
 } from "@/lib/email-templates";
 import { getSalonTimeZone, getSiteUrl } from "@/lib/env";
+import { paymentState, type PaymentState, type PaymentStatus } from "@/lib/payment-state";
 import type { CreateBookingInput } from "@/lib/validation/booking";
 import { zonedDate } from "@/lib/zoned-time";
 import { getAvailability } from "@/server/availability";
@@ -107,6 +108,7 @@ export type BookingSummary = {
   serviceName: string;
   priceCents: number;
   staffName: string;
+  payment: PaymentState;
 };
 
 /**
@@ -117,7 +119,9 @@ export type BookingSummary = {
 export async function getBookingSummary(bookingId: string): Promise<BookingSummary | null> {
   const { data, error } = await createAdminClient()
     .from("bookings")
-    .select("id, status, starts_at, ends_at, services(name, price_cents), staff(name)")
+    .select(
+      "id, status, starts_at, ends_at, services(name, price_cents), staff(name), payments(status)",
+    )
     .eq("id", bookingId)
     .maybeSingle();
   if (error) throw error;
@@ -126,7 +130,7 @@ export async function getBookingSummary(bookingId: string): Promise<BookingSumma
 }
 
 const emailSelect =
-  "id, status, customer_name, customer_email, starts_at, ends_at, services(name, price_cents), staff(name)";
+  "id, status, customer_name, customer_email, starts_at, ends_at, services(name, price_cents), staff(name), payments(status)";
 
 type EmailRow = {
   customer_name: string;
@@ -184,6 +188,7 @@ function toSummary(row: {
   ends_at: string;
   services: { name: string; price_cents: number };
   staff: { name: string };
+  payments: { status: PaymentStatus }[];
 }): BookingSummary {
   return {
     id: row.id,
@@ -193,6 +198,7 @@ function toSummary(row: {
     serviceName: row.services.name,
     priceCents: row.services.price_cents,
     staffName: row.staff.name,
+    payment: paymentState(row.payments),
   };
 }
 
@@ -205,7 +211,7 @@ export async function getBookingByCancelToken(token: string, now = new Date()) {
   const { data, error } = await createAdminClient()
     .from("bookings")
     .select(
-      "id, status, starts_at, ends_at, cancel_token_expires_at, services(name, price_cents), staff(name)",
+      "id, status, starts_at, ends_at, cancel_token_expires_at, services(name, price_cents), staff(name), payments(status)",
     )
     .eq("cancel_token_hash", hashCancelToken(token))
     .maybeSingle();

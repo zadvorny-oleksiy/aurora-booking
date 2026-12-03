@@ -19,7 +19,7 @@ describe("bookingConfirmationEmail", () => {
     const email = bookingConfirmationEmail(data);
     expect(email.subject).toBe("Booking confirmed: Women's haircut, Mon, 7 Dec 2026");
     expect(email.text).toContain("Time: 09:00–10:00 (Europe/Kyiv)");
-    expect(email.text).toContain("Price: €45.00, paid at the salon");
+    expect(email.text).toContain("Price: €45.00");
     expect(email.text).toContain("https://aurora.example/cancel/abc");
     expect(email.html).toContain('href="https://aurora.example/cancel/abc"');
     expect(email.text).toContain("portfolio demo");

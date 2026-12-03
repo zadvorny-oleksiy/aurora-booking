@@ -76,6 +76,8 @@ test.describe("guests (public key, not signed in)", () => {
     expect(bookings.error?.code).toBe("42501"); // permission denied
     const timeOff = await anon().from("time_off").select("reason").limit(1);
     expect(timeOff.error?.code).toBe("42501");
+    const payments = await anon().from("payments").select("id").limit(1);
+    expect(payments.error?.code).toBe("42501");
   });
 
   test("cannot create a booking directly, skipping the server checks", async () => {
@@ -143,6 +145,20 @@ test.describe("customers", () => {
     expect(data ?? []).toHaveLength(0);
     const check = await service.from("bookings").select("status").eq("id", aliceBooking).single();
     expect(check.data?.status).toBe("confirmed");
+  });
+
+  test("cannot mark a booking as paid", async () => {
+    const insert = await alice.client.from("payments").insert({
+      booking_id: aliceBooking,
+      provider: "mock",
+      amount_cents: 1,
+      currency: "EUR",
+      status: "paid",
+      paid_at: new Date().toISOString(),
+    });
+    expect(insert.error?.code).toBe("42501");
+    const read = await alice.client.from("payments").select("id").eq("booking_id", aliceBooking);
+    expect(read.data ?? []).toHaveLength(0);
   });
 
   test("cannot make themselves admin, but can change their name", async () => {

@@ -17,15 +17,33 @@ type SlotOption = {
   staffNames: string[];
 };
 
+const paymentOptions = [
+  { value: "on_site", label: "Pay at the salon", hint: "Card or cash after your appointment." },
+  {
+    value: "online",
+    label: "Pay online now",
+    hint: "Demo payment page: no real card or money involved.",
+  },
+] as const;
+
 type BookingFormProps = {
   serviceId: string;
   staffId: string;
   dateLabel: string;
   slots: SlotOption[];
   prefill: { customerName?: string; customerEmail?: string };
+  /** Whether "pay online now" is offered (a payment provider is configured). */
+  onlinePayments: boolean;
 };
 
-export function BookingForm({ serviceId, staffId, dateLabel, slots, prefill }: BookingFormProps) {
+export function BookingForm({
+  serviceId,
+  staffId,
+  dateLabel,
+  slots,
+  prefill,
+  onlinePayments,
+}: BookingFormProps) {
   const [state, action, pending] = useActionState<BookingFormState, FormData>(submitBooking, {});
   const router = useRouter();
 
@@ -115,6 +133,30 @@ export function BookingForm({ serviceId, staffId, dateLabel, slots, prefill }: B
           errors={state.fieldErrors?.customerPhone}
         />
       </fieldset>
+
+      {onlinePayments && (
+        <fieldset className="grid gap-3 sm:max-w-sm">
+          <legend className="mb-3 font-medium">Payment</legend>
+          {paymentOptions.map((option) => (
+            <label
+              key={option.value}
+              className="flex cursor-pointer gap-3 rounded-lg border p-3 has-checked:border-primary has-checked:bg-muted/50 has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
+            >
+              <input
+                type="radio"
+                name="paymentMethod"
+                value={option.value}
+                defaultChecked={option.value === (state.values?.paymentMethod ?? "on_site")}
+                className="mt-1 size-4 accent-primary"
+              />
+              <span className="grid gap-0.5">
+                <span className="text-sm font-medium">{option.label}</span>
+                <span className="text-sm text-muted-foreground">{option.hint}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      )}
 
       {state.error && (
         <p role="alert" className="text-sm text-destructive">

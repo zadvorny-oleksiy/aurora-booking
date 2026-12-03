@@ -33,9 +33,14 @@ export async function openFirstDayWithFreeTimes(page: Page, path: string) {
     await dates.nth(i).click();
     await expect(dates.nth(i)).toHaveAttribute("aria-current", "date");
     await expect(page.getByText(/Free times on|No free times on/)).toBeVisible();
-    if ((await page.getByRole("radio").count()) > 0) return;
+    if ((await timeRadios(page).count()) > 0) return;
   }
   throw new Error("No free times in the visible calendar");
+}
+
+/** The time radios only (the payment choice is a radio group too). */
+function timeRadios(page: Page) {
+  return page.locator('input[type=radio][name="startsAt"]');
 }
 
 export async function fillDetails(page: Page, id: string) {
@@ -46,7 +51,7 @@ export async function fillDetails(page: Page, id: string) {
 
 /** Picks a time the way a person does: by clicking its visible label (the radio itself is sr-only). */
 export async function pickTime(page: Page, which: "first" | "last" | string = "first") {
-  const radios = page.getByRole("radio");
+  const radios = timeRadios(page);
   const radio =
     which === "first"
       ? radios.first()

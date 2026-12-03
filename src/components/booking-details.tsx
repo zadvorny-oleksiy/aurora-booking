@@ -1,4 +1,5 @@
 import { formatDate, formatPrice, formatTime } from "@/lib/format";
+import { paymentLabel } from "@/lib/payment-state";
 import { zonedDate } from "@/lib/zoned-time";
 import type { BookingSummary } from "@/server/bookings";
 
@@ -23,7 +24,10 @@ export function BookingDetails({
         {formatTime(booking.startsAt, timeZone)}–{formatTime(booking.endsAt, timeZone)}
       </dd>
       <dt className="text-sm text-muted-foreground">Price</dt>
-      <dd>{formatPrice(booking.priceCents)}, paid at the salon</dd>
+      <dd>
+        {formatPrice(booking.priceCents)},{" "}
+        {paymentLabel(booking.payment, booking.status === "cancelled")}
+      </dd>
     </dl>
   );
 }

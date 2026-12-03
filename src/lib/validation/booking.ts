@@ -25,6 +25,11 @@ export const createBookingSchema = z.object({
 
 export type CreateBookingInput = z.infer<typeof createBookingSchema>;
 
+/** "on_site" = pay at the salon (default); "online" = pay now through the payment provider. */
+export const paymentMethodSchema = z.enum(["on_site", "online"], {
+  message: "Choose how you want to pay.",
+});
+
 /** Cancellation token from an email link: 32 random bytes, base64url-encoded (43 characters). */
 export const cancelTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 
