@@ -23,6 +23,7 @@ import { getPaymentProvider } from "@/server/payments";
 import { createClient } from "@/server/supabase";
 
 import { BookingForm } from "./booking-form";
+import { DateStrip } from "./date-strip";
 import { StepIndicator } from "./step-indicator";
 
 export const metadata: Metadata = { title: "Book an appointment" };
@@ -211,7 +212,7 @@ async function TimeStep({
             </Link>
           )}
         </div>
-        <ul className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-2 sm:flex-wrap sm:overflow-visible">
+        <DateStrip selected={date}>
           {days.map((d) => (
             <li key={d}>
               <Link
@@ -227,7 +228,7 @@ async function TimeStep({
               </Link>
             </li>
           ))}
-        </ul>
+        </DateStrip>
       </nav>
 
       <BookingForm
