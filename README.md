@@ -6,7 +6,7 @@ Online booking for small service businesses (salons, barbers, studios). Customer
 free time in three steps and get an email with a one-click cancellation link. The owner manages the calendar, services,
 staff and working hours in an admin panel.
 
-**Live demo:** _link added after deployment_ · **Admin panel:** on the sign-in page, press **“Explore the admin panel
+**Live demo:** [aurora-booking-liart.vercel.app](https://aurora-booking-liart.vercel.app) · **Admin panel:** on the sign-in page, press **“Explore the admin panel
 (demo)”**. You get a read-only account; the database rejects every change it tries.
 
 <p>
