@@ -94,3 +94,20 @@ export async function signOut() {
   await supabase.auth.signOut();
   redirect("/");
 }
+
+/**
+ * One-click sign-in to the read-only demo admin account, so potential clients can explore the
+ * admin panel without asking for credentials. The password stays on the server (env vars).
+ * The account can only read: the database (RLS) rejects every write for the demo_admin role.
+ */
+export async function signInAsDemoAdmin(): Promise<AuthFormState> {
+  const email = process.env.DEMO_ADMIN_EMAIL;
+  const password = process.env.DEMO_ADMIN_PASSWORD;
+  if (!email || !password) return { error: "The demo admin account is not configured." };
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) return { error: "Could not sign in to the demo account. Please try again later." };
+
+  redirect("/admin");
+}

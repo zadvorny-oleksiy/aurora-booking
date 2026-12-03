@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { DemoAdminButton } from "./demo-admin-button";
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Sign in" };
@@ -16,6 +17,11 @@ export default function LoginPage() {
       <Suspense>
         <LoginForm />
       </Suspense>
+      {process.env.DEMO_ADMIN_EMAIL && process.env.DEMO_ADMIN_PASSWORD && (
+        <div className="grid gap-3 border-t pt-6">
+          <DemoAdminButton />
+        </div>
+      )}
     </main>
   );
 }

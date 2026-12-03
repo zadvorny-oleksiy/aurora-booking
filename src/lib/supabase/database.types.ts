@@ -268,6 +268,14 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      admin_set_staff_services: {
+        Args: { p_service_ids: string[]; p_staff_id: string };
+        Returns: undefined;
+      };
+      admin_set_working_hours: {
+        Args: { p_hours: Json; p_staff_id: string };
+        Returns: undefined;
+      };
       consume_rate_limit: {
         Args: { p_key: string; p_max: number; p_window_seconds: number };
         Returns: boolean;

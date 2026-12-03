@@ -6,6 +6,7 @@ import { defineConfig, devices } from "@playwright/test";
  */
 export default defineConfig({
   testDir: "tests/e2e",
+  globalSetup: "./tests/e2e/global-setup.ts",
   // Tests share one database and compete for the same free slots, so they run one at a time.
   workers: 1,
   forbidOnly: Boolean(process.env.CI),

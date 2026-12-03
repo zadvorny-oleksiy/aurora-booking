@@ -51,3 +51,20 @@ describe("formatCalendarChip", () => {
     expect(formatCalendarChip("2026-12-07")).toEqual({ weekday: "Mon", day: "7 Dec" });
   });
 });
+
+describe("admin date helpers", () => {
+  it("finds the Monday of a week", async () => {
+    const { weekStart } = await import("@/lib/admin-dates");
+    expect(weekStart("2026-12-07")).toBe("2026-12-07"); // Monday
+    expect(weekStart("2026-12-13")).toBe("2026-12-07"); // Sunday
+    expect(weekStart("2027-01-01")).toBe("2026-12-28"); // across the year
+  });
+
+  it("turns salon days into a UTC range", async () => {
+    const { dayRangeUtc } = await import("@/lib/admin-dates");
+    expect(dayRangeUtc("2026-12-07", "2026-12-13", "Europe/Kyiv")).toEqual({
+      start: "2026-12-06T22:00:00.000Z",
+      end: "2026-12-13T22:00:00.000Z",
+    });
+  });
+});
