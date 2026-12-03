@@ -2,10 +2,11 @@
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { z } from "zod";
 
 import { createBookingSchema } from "@/lib/validation/booking";
-import { createBooking } from "@/server/bookings";
+import { createBooking, sendBookingConfirmation } from "@/server/bookings";
 import { getCurrentUserClaims } from "@/server/supabase";
 
 export type BookingFormState = {
@@ -62,6 +63,14 @@ export async function submitBooking(
         : "Sorry, this time has just been taken. Please choose another one.";
     return { error, values, attempt };
   }
+
+  // Send the email after the response, so the customer is not kept waiting. The booking is
+  // already saved; a failed email is logged and does not undo it.
+  after(() =>
+    sendBookingConfirmation(result.bookingId, result.cancelToken).catch((error) =>
+      console.error("[email] booking confirmation:", error),
+    ),
+  );
 
   redirect(`/book/confirmed/${result.bookingId}`);
 }

@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createServerClient } from "@supabase/ssr";
+import { io } from "next/cache";
 import { cookies } from "next/headers";
 
 import { getSupabaseEnv } from "@/lib/env";
@@ -13,6 +14,9 @@ import type { Database } from "@/lib/supabase/database.types";
  */
 export async function createClient() {
   const cookieStore = await cookies();
+  // The auth client reads the clock (session expiry) as soon as it is created; tell Next.js this
+  // is request-time work so it is never evaluated while prerendering.
+  await io();
   const { supabaseUrl, supabasePublishableKey } = getSupabaseEnv();
 
   return createServerClient<Database>(supabaseUrl, supabasePublishableKey, {

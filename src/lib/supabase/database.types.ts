@@ -12,6 +12,7 @@ export type Database = {
         Row: {
           cancel_token_expires_at: string | null;
           cancel_token_hash: string | null;
+          cancelled_at: string | null;
           created_at: string;
           customer_email: string;
           customer_id: string | null;
@@ -28,6 +29,7 @@ export type Database = {
         Insert: {
           cancel_token_expires_at?: string | null;
           cancel_token_hash?: string | null;
+          cancelled_at?: string | null;
           created_at?: string;
           customer_email: string;
           customer_id?: string | null;
@@ -43,6 +45,7 @@ export type Database = {
         Update: {
           cancel_token_expires_at?: string | null;
           cancel_token_hash?: string | null;
+          cancelled_at?: string | null;
           created_at?: string;
           customer_email?: string;
           customer_id?: string | null;

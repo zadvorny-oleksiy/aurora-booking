@@ -24,3 +24,8 @@ export const createBookingSchema = z.object({
 });
 
 export type CreateBookingInput = z.infer<typeof createBookingSchema>;
+
+/** Cancellation token from an email link: 32 random bytes, base64url-encoded (43 characters). */
+export const cancelTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
+
+export const bookingIdSchema = z.uuid();

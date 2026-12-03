@@ -4,10 +4,9 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
 
+import { BookingDetails } from "@/components/booking-details";
 import { buttonVariants } from "@/components/ui/button";
 import { getSalonTimeZone } from "@/lib/env";
-import { formatDate, formatPrice, formatTime } from "@/lib/format";
-import { zonedDate } from "@/lib/zoned-time";
 import { getBookingSummary } from "@/server/bookings";
 
 export const metadata: Metadata = { title: "Booking confirmed", robots: { index: false } };
@@ -41,24 +40,11 @@ async function Confirmation({ params }: Pick<PageProps<"/book/confirmed/[id]">, 
         </h1>
         {!cancelled && (
           <p className="text-muted-foreground">
-            See you soon! Keep this page or your confirmation email for the details.
+            See you soon! We have emailed you the details and a link to cancel if your plans change.
           </p>
         )}
       </div>
-      <dl className="grid gap-4 rounded-lg border p-6 sm:grid-cols-[8rem_1fr]">
-        <dt className="text-sm text-muted-foreground">Service</dt>
-        <dd>{booking.serviceName}</dd>
-        <dt className="text-sm text-muted-foreground">Specialist</dt>
-        <dd>{booking.staffName}</dd>
-        <dt className="text-sm text-muted-foreground">Date</dt>
-        <dd>{formatDate(zonedDate(new Date(booking.startsAt), timeZone))}</dd>
-        <dt className="text-sm text-muted-foreground">Time</dt>
-        <dd className="tabular-nums">
-          {formatTime(booking.startsAt, timeZone)}–{formatTime(booking.endsAt, timeZone)}
-        </dd>
-        <dt className="text-sm text-muted-foreground">Price</dt>
-        <dd>{formatPrice(booking.priceCents)}, paid at the salon</dd>
-      </dl>
+      <BookingDetails booking={booking} timeZone={timeZone} />
       <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
         Portfolio demo: Aurora Studio is a fictional salon, so no real appointment has been made.
       </p>
