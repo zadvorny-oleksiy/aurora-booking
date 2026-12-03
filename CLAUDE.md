@@ -50,8 +50,9 @@ Resend · Zod · Vitest + Playwright · Vercel.
 ```bash
 npm run dev           # dev server (http://localhost:3000)
 npm run build         # production build
-npm run check         # lint + typecheck + prettier check — run before every commit
+npm run check         # lint + typecheck + prettier check + unit tests — run before every commit
 npm test              # Vitest unit tests (tests/unit)
+npm run test:e2e      # Playwright, against an app on :3001 connected to the LOCAL stack (`supabase start`)
 npm run format        # auto-format
 npm run db:push       # apply new migrations + seed to the linked cloud Supabase project
 npm run db:types      # regenerate src/lib/supabase/database.types.ts from the cloud schema
@@ -70,7 +71,12 @@ npm run db:types      # regenerate src/lib/supabase/database.types.ts from the c
   rate-limited server code.
 - `src/server/supabase.ts` → `createClient()` acts as the current user (RLS applies). Use the secret key only for
   narrowly scoped server tasks that RLS cannot express, and say why in a comment.
-- In pages, code that reads cookies/session must be inside `<Suspense>` (`cacheComponents` is on).
+- In pages, code that reads cookies/session/`searchParams` must be inside `<Suspense>` (`cacheComponents` is on);
+  call `await io()` (from `next/cache`) before `new Date()` in a Server Component.
+- Supabase clients: `createClient()` (user session), `createPublicClient()` (guest, no cookies — usable in
+  `"use cache"`), `createAdminClient()` (secret key, server-only, narrowly scoped).
+- Local stack: the linked project pins PostgREST `v17.1`, which has no public image. For `supabase start`, move
+  `supabase/.temp/rest-version` aside and restore it afterwards.
 - `middleware.ts` is called `proxy.ts` in Next.js 16; it only refreshes the session, it does not authorize.
 
 ## Conventions

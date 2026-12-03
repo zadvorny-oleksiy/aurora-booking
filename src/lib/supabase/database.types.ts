@@ -265,6 +265,10 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      consume_rate_limit: {
+        Args: { p_key: string; p_max: number; p_window_seconds: number };
+        Returns: boolean;
+      };
       get_busy_intervals: {
         Args: { p_from: string; p_staff_ids: string[]; p_to: string };
         Returns: {

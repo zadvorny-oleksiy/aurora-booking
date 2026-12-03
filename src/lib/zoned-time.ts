@@ -103,3 +103,23 @@ export function parseTimeOfDay(time: string) {
   }
   return hours * 60 + minutes;
 }
+
+/** Calendar day ("YYYY-MM-DD") of an instant as seen in `timeZone`. */
+export function zonedDate(instant: Date, timeZone: string) {
+  const parts: Record<string, string> = {};
+  for (const { type, value } of new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(instant)) {
+    parts[type] = value;
+  }
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
+/** Adds whole calendar days to a "YYYY-MM-DD" date. */
+export function addDays(date: string, days: number) {
+  const { year, month, day } = parseIsoDate(date);
+  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
+}

@@ -54,3 +54,12 @@ next-env.d.ts
 # private planning notes (Ukrainian), kept out of the public repo
 /project-1-booking-spec.md
 /HANDOFF.md
+
+# private stage explanations for the owner (Ukrainian)
+/NOTES-UA.md
+
+# playwright
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/

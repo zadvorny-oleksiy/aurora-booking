@@ -5,15 +5,16 @@ import { getSalonTimeZone } from "@/lib/env";
 import { getAvailableSlots, mergeStaffSlots, type AvailableSlot, type Slot } from "@/lib/slots";
 import { availabilityQuerySchema, type AvailabilityQuery } from "@/lib/validation/availability";
 import { zonedTimeToUtc } from "@/lib/zoned-time";
-import { createClient } from "@/server/supabase";
+import { createPublicClient } from "@/server/supabase-public";
 
 const DAY_MIN = 24 * 60;
 
 /**
  * Free slots for a service on one day, for one staff member or for "any staff member".
  * Loads the schedule from the database and hands the calculation to the pure `getAvailableSlots`.
- * Runs as the current user (publishable key + RLS); busy times come from `get_busy_intervals`,
- * which exposes time ranges only. Returns an empty list for unknown or inactive services/staff.
+ * Runs as a guest (publishable key + RLS): free slots are the same for everyone. Busy times come
+ * from `get_busy_intervals`, which exposes time ranges only. Returns an empty list for unknown or
+ * inactive services/staff.
  */
 export async function getAvailability(
   input: AvailabilityQuery,
@@ -27,7 +28,7 @@ export async function getAvailability(
   const lastBookableMs = now.getTime() + bookingRules.maxDaysAhead * DAY_MIN * 60_000;
   if (dayEnd <= now || dayStart.getTime() > lastBookableMs) return [];
 
-  const supabase = await createClient();
+  const supabase = createPublicClient();
 
   // RLS returns only active services and active staff to guests and customers.
   const { data: service, error: serviceError } = await supabase
