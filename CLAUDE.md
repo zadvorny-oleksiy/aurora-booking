@@ -58,6 +58,8 @@ npm run db:push       # apply new migrations + seed to the linked cloud Supabase
 npm run db:types      # regenerate src/lib/supabase/database.types.ts from the cloud schema
 ```
 
+CI (`.github/workflows/ci.yml`): `npm run check` + `npm audit`, then e2e against a throwaway local Supabase stack.
+
 ## Database (Supabase, cloud project)
 
 - Supabase CLI v3: commands target the **local** stack by default; cloud needs `--remote` (already in the npm scripts).

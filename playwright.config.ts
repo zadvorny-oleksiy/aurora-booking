@@ -17,7 +17,13 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"] } },
-    { name: "mobile", use: { ...devices["Pixel 7"] } },
+    // Database security checks talk to the API directly; no browser needed.
+    {
+      name: "security",
+      testMatch: "security.spec.ts",
+      use: { baseURL: process.env.E2E_BASE_URL ?? "http://localhost:3001" },
+    },
+    { name: "desktop", use: { ...devices["Desktop Chrome"] }, testIgnore: "security.spec.ts" },
+    { name: "mobile", use: { ...devices["Pixel 7"] }, testIgnore: "security.spec.ts" },
   ],
 });
