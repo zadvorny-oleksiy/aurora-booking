@@ -26,3 +26,14 @@ export function getSupabaseEnv() {
 export function getSiteUrl() {
   return (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
 }
+
+/** IANA time zone of the salon (SALON_TIMEZONE). All times are stored in UTC and shown in this zone. */
+export function getSalonTimeZone() {
+  const timeZone = process.env.SALON_TIMEZONE ?? "Europe/Kyiv";
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone });
+  } catch {
+    throw new Error(`SALON_TIMEZONE is not a valid IANA time zone: ${timeZone}`);
+  }
+  return timeZone;
+}

@@ -51,6 +51,7 @@ Resend · Zod · Vitest + Playwright · Vercel.
 npm run dev           # dev server (http://localhost:3000)
 npm run build         # production build
 npm run check         # lint + typecheck + prettier check — run before every commit
+npm test              # Vitest unit tests (tests/unit)
 npm run format        # auto-format
 npm run db:push       # apply new migrations + seed to the linked cloud Supabase project
 npm run db:types      # regenerate src/lib/supabase/database.types.ts from the cloud schema

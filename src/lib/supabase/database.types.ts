@@ -265,7 +265,14 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
-      [_ in never]: never;
+      get_busy_intervals: {
+        Args: { p_from: string; p_staff_ids: string[]; p_to: string };
+        Returns: {
+          ends_at: string;
+          staff_id: string;
+          starts_at: string;
+        }[];
+      };
     };
     Enums: {
       booking_status: "confirmed" | "completed" | "cancelled" | "no_show";
