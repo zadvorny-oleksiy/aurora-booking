@@ -23,8 +23,16 @@ export function getSupabaseEnv() {
   return parsed.data;
 }
 
+/**
+ * Absolute site URL for links in emails and redirects (server-side).
+ * Order: explicit NEXT_PUBLIC_SITE_URL → the production domain Vercel provides → localhost.
+ */
 export function getSiteUrl() {
-  return (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+  const explicit = process.env.NEXT_PUBLIC_SITE_URL;
+  if (explicit) return explicit.replace(/\/$/, "");
+  const vercelHost = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  if (vercelHost) return `https://${vercelHost}`;
+  return "http://localhost:3000";
 }
 
 /** IANA time zone of the salon (SALON_TIMEZONE). All times are stored in UTC and shown in this zone. */
