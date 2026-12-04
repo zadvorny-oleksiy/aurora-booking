@@ -1,5 +1,7 @@
 import "server-only";
 
+import { localized, type Locale } from "@/i18n/config";
+
 import { dayRangeUtc } from "@/lib/admin-dates";
 import type { AnalyticsBooking, Period, TimeOffRow, WorkingHoursRow } from "@/lib/analytics";
 import type { AdminContext } from "@/server/admin";
@@ -14,6 +16,7 @@ export async function loadAnalyticsData(
   { supabase }: AdminContext,
   range: { previous: Period; current: Period },
   timeZone: string,
+  locale: Locale,
 ) {
   const { start, end } = dayRangeUtc(range.previous.from, range.current.to, timeZone);
 
@@ -21,7 +24,7 @@ export async function loadAnalyticsData(
   for (let offset = 0; ; offset += PAGE) {
     const { data, error } = await supabase
       .from("bookings")
-      .select("starts_at, ends_at, status, staff_id, services(name, price_cents)")
+      .select("starts_at, ends_at, status, staff_id, services(name, name_uk, price_cents)")
       .gte("starts_at", start)
       .lt("starts_at", end)
       .order("starts_at")
@@ -34,7 +37,7 @@ export async function loadAnalyticsData(
         endsAt: b.ends_at,
         status: b.status,
         staffId: b.staff_id,
-        serviceName: b.services.name,
+        serviceName: localized(locale, b.services.name, b.services.name_uk),
         priceCents: b.services.price_cents,
       })),
     );

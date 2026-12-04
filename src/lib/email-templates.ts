@@ -1,7 +1,11 @@
+import type { Locale } from "@/i18n/config";
+import { getDictionary, type Dictionary } from "@/i18n/dictionaries";
 import { formatDate, formatPrice, formatTime } from "@/lib/format";
 import { zonedDate } from "@/lib/zoned-time";
 
 export type BookingEmailData = {
+  /** Language of the email: the one the booking was made in. */
+  locale: Locale;
   customerName: string;
   serviceName: string;
   staffName: string;
@@ -9,15 +13,13 @@ export type BookingEmailData = {
   endsAt: string;
   priceCents: number;
   timeZone: string;
+  /** The site in the email's language, e.g. "https://…/uk". */
   siteUrl: string;
   /** One-time link to move or cancel the booking (confirmation, reminder and "moved" emails). */
   manageUrl?: string;
 };
 
 export type EmailContent = { subject: string; html: string; text: string };
-
-const DEMO_NOTE =
-  "Aurora Studio is a fictional salon in a portfolio demo — no real appointment has been made.";
 
 function escapeHtml(value: string) {
   return value
@@ -28,72 +30,79 @@ function escapeHtml(value: string) {
     .replaceAll("'", "&#39;");
 }
 
-function details(d: BookingEmailData) {
-  const date = formatDate(zonedDate(new Date(d.startsAt), d.timeZone));
-  const time = `${formatTime(d.startsAt, d.timeZone)}–${formatTime(d.endsAt, d.timeZone)}`;
+const day = (d: BookingEmailData, instant: string) =>
+  formatDate(zonedDate(new Date(instant), d.timeZone), { locale: d.locale });
+const at = (d: BookingEmailData, instant: string) => formatTime(instant, d.timeZone, d.locale);
+
+function details(d: BookingEmailData, t: Dictionary) {
+  const time = `${at(d, d.startsAt)}–${at(d, d.endsAt)}`;
   return [
-    ["Service", d.serviceName],
-    ["Specialist", d.staffName],
-    ["Date", date],
-    ["Time", `${time} (${d.timeZone})`],
-    ["Price", formatPrice(d.priceCents)],
+    [t.details.service, d.serviceName],
+    [t.details.specialist, d.staffName],
+    [t.details.date, day(d, d.startsAt)],
+    [t.details.time, `${time} (${d.timeZone})`],
+    [t.details.price, formatPrice(d.priceCents, d.locale)],
   ] as const;
 }
 
 function layout(title: string, intro: string, d: BookingEmailData, extraHtml = "") {
-  const rows = details(d)
+  const t = getDictionary(d.locale);
+  const rows = details(d, t)
     .map(
       ([label, value]) =>
         `<tr><td style="padding:4px 16px 4px 0;color:#666">${label}</td><td style="padding:4px 0">${escapeHtml(value)}</td></tr>`,
     )
     .join("");
   return `<!doctype html>
-<html lang="en"><body style="margin:0;padding:24px;font-family:system-ui,sans-serif;color:#111;line-height:1.5">
+<html lang="${d.locale}"><body style="margin:0;padding:24px;font-family:system-ui,sans-serif;color:#111;line-height:1.5">
 <div style="max-width:520px;margin:0 auto">
 <p style="font-weight:600">Aurora Studio</p>
 <h1 style="font-size:22px">${escapeHtml(title)}</h1>
 <p>${escapeHtml(intro)}</p>
 <table style="border-collapse:collapse;margin:16px 0">${rows}</table>
 ${extraHtml}
-<p style="color:#666;font-size:13px;margin-top:32px">${DEMO_NOTE}</p>
+<p style="color:#666;font-size:13px;margin-top:32px">${escapeHtml(t.email.demoNote)}</p>
 </div></body></html>`;
 }
 
-function textDetails(d: BookingEmailData) {
-  return details(d)
+function text(d: BookingEmailData, intro: string, extra = "") {
+  const t = getDictionary(d.locale);
+  const rows = details(d, t)
     .map(([label, value]) => `${label}: ${value}`)
     .join("\n");
+  return `${intro}\n\n${rows}${extra}\n\n${t.email.demoNote}`;
 }
-
-const MANAGE_HINT = "You can move it to another time or cancel it until the appointment starts.";
 
 function manageHtml(d: BookingEmailData, note = "") {
   if (!d.manageUrl) return "";
-  return `<p>Plans changed? <a href="${escapeHtml(d.manageUrl)}">Reschedule or cancel</a>. ${MANAGE_HINT} ${escapeHtml(note)}</p>`;
+  const t = getDictionary(d.locale).email;
+  return `<p>${escapeHtml(t.plansChanged)} <a href="${escapeHtml(d.manageUrl)}">${escapeHtml(t.manageLink)}</a>. ${escapeHtml(t.manageHint)} ${escapeHtml(note)}</p>`;
 }
 
 function manageText(d: BookingEmailData, note = "") {
   if (!d.manageUrl) return "";
-  return `\n\nPlans changed? Reschedule or cancel: ${d.manageUrl}\n${MANAGE_HINT}${note ? ` ${note}` : ""}`;
+  const t = getDictionary(d.locale).email;
+  return `\n\n${t.plansChanged} ${t.manageLink}: ${d.manageUrl}\n${t.manageHint}${note ? ` ${note}` : ""}`;
 }
 
 export function bookingConfirmationEmail(d: BookingEmailData): EmailContent {
-  const intro = `Hi ${d.customerName}, your appointment is booked.`;
+  const t = getDictionary(d.locale).email;
+  const intro = t.confirmed.intro(d.customerName);
   return {
-    subject: `Booking confirmed: ${d.serviceName}, ${formatDate(zonedDate(new Date(d.startsAt), d.timeZone))}`,
-    html: layout("Booking confirmed", intro, d, manageHtml(d)),
-    text: `${intro}\n\n${textDetails(d)}${manageText(d)}\n\n${DEMO_NOTE}`,
+    subject: t.confirmed.subject(d.serviceName, day(d, d.startsAt)),
+    html: layout(t.confirmed.title, intro, d, manageHtml(d)),
+    text: text(d, intro, manageText(d)),
   };
 }
 
 /** Sent the day before the appointment. Its link replaces the one from earlier emails. */
 export function bookingReminderEmail(d: BookingEmailData): EmailContent {
-  const intro = `Hi ${d.customerName}, this is a reminder of your appointment tomorrow.`;
-  const note = "This link replaces the one in your earlier email.";
+  const t = getDictionary(d.locale).email;
+  const intro = t.reminder.intro(d.customerName);
   return {
-    subject: `Reminder: ${d.serviceName} tomorrow at ${formatTime(d.startsAt, d.timeZone)}`,
-    html: layout("See you tomorrow", intro, d, manageHtml(d, note)),
-    text: `${intro}\n\n${textDetails(d)}${manageText(d, note)}\n\n${DEMO_NOTE}`,
+    subject: t.reminder.subject(d.serviceName, at(d, d.startsAt)),
+    html: layout(t.reminder.title, intro, d, manageHtml(d, t.replacesLink)),
+    text: text(d, intro, manageText(d, t.replacesLink)),
   };
 }
 
@@ -102,22 +111,23 @@ export function bookingRescheduledEmail(
   d: BookingEmailData,
   previousStartsAt: string,
 ): EmailContent {
-  const was = `${formatDate(zonedDate(new Date(previousStartsAt), d.timeZone))}, ${formatTime(previousStartsAt, d.timeZone)}`;
-  const intro = `Hi ${d.customerName}, your appointment has been moved. It was on ${was}; the new time is below.`;
-  const note = "This link replaces the one in your earlier email.";
+  const t = getDictionary(d.locale).email;
+  const was = `${day(d, previousStartsAt)}, ${at(d, previousStartsAt)}`;
+  const intro = t.moved.intro(d.customerName, was);
   return {
-    subject: `Booking moved: ${d.serviceName}, ${formatDate(zonedDate(new Date(d.startsAt), d.timeZone))} at ${formatTime(d.startsAt, d.timeZone)}`,
-    html: layout("Booking moved", intro, d, manageHtml(d, note)),
-    text: `${intro}\n\n${textDetails(d)}${manageText(d, note)}\n\n${DEMO_NOTE}`,
+    subject: t.moved.subject(d.serviceName, day(d, d.startsAt), at(d, d.startsAt)),
+    html: layout(t.moved.title, intro, d, manageHtml(d, t.replacesLink)),
+    text: text(d, intro, manageText(d, t.replacesLink)),
   };
 }
 
 export function bookingCancelledEmail(d: BookingEmailData): EmailContent {
-  const intro = `Hi ${d.customerName}, your appointment has been cancelled.`;
-  const againHtml = `<p><a href="${escapeHtml(d.siteUrl)}/book">Book another time</a></p>`;
+  const t = getDictionary(d.locale).email;
+  const intro = t.cancelled.intro(d.customerName);
+  const againHtml = `<p><a href="${escapeHtml(d.siteUrl)}/book">${escapeHtml(t.cancelled.bookAgain)}</a></p>`;
   return {
-    subject: `Booking cancelled: ${d.serviceName}`,
-    html: layout("Booking cancelled", intro, d, againHtml),
-    text: `${intro}\n\n${textDetails(d)}\n\nBook another time: ${d.siteUrl}/book\n\n${DEMO_NOTE}`,
+    subject: t.cancelled.subject(d.serviceName),
+    html: layout(t.cancelled.title, intro, d, againHtml),
+    text: text(d, intro, `\n\n${t.cancelled.bookAgain}: ${d.siteUrl}/book`),
   };
 }

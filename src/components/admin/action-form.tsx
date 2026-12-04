@@ -1,5 +1,6 @@
 "use client";
 
+import { useParams } from "next/navigation";
 import { useActionState, useTransition, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -9,6 +10,7 @@ import { cn } from "@/lib/utils";
 type ActionFormProps = {
   action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   submitLabel: string;
+  /** Default: "Saving…" in the page's language. */
   pendingLabel?: string;
   /** Demo admin: fields are disabled and the button is hidden. */
   readOnly?: boolean;
@@ -24,7 +26,7 @@ type ActionFormProps = {
 export function ActionForm({
   action,
   submitLabel,
-  pendingLabel = "Saving…",
+  pendingLabel,
   readOnly = false,
   variant = "default",
   className,
@@ -32,6 +34,8 @@ export function ActionForm({
 }: ActionFormProps) {
   const [state, formAction] = useActionState(action, {});
   const [pending, startTransition] = useTransition();
+  const { lang } = useParams<{ lang?: string }>();
+  const savingLabel = pendingLabel ?? (lang === "uk" ? "Зберігаємо…" : "Saving…");
 
   return (
     <form
@@ -66,7 +70,7 @@ export function ActionForm({
       {!readOnly && (
         <div>
           <Button type="submit" variant={variant} disabled={pending}>
-            {pending ? pendingLabel : submitLabel}
+            {pending ? savingLabel : submitLabel}
           </Button>
         </div>
       )}

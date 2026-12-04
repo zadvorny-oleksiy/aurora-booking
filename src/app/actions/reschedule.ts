@@ -1,9 +1,9 @@
 "use server";
 
-import { redirect } from "next/navigation";
 import { after } from "next/server";
 
 import type { RescheduleState } from "@/components/reschedule/reschedule-form";
+import { getRequestT, redirectTo } from "@/i18n/server";
 import {
   bookingIdSchema,
   cancelTokenSchema,
@@ -27,8 +27,9 @@ export async function rescheduleWithToken(
   prev: RescheduleState,
   formData: FormData,
 ): Promise<RescheduleState> {
+  const { t } = await getRequestT();
   const token = cancelTokenSchema.safeParse(formData.get("token"));
-  if (!token.success) return { error: "This link is not valid.", attempt: next(prev) };
+  if (!token.success) return { error: t.reschedule.errors.invalid_link, attempt: next(prev) };
   return finishReschedule(prev, await moveOrError(formData, { kind: "token", token: token.data }));
 }
 
@@ -37,10 +38,11 @@ export async function rescheduleMyBooking(
   prev: RescheduleState,
   formData: FormData,
 ): Promise<RescheduleState> {
+  const { t } = await getRequestT();
   const bookingId = bookingIdSchema.safeParse(formData.get("bookingId"));
-  if (!bookingId.success) return { error: "Unknown booking.", attempt: next(prev) };
+  if (!bookingId.success) return { error: t.reschedule.errors.unknown, attempt: next(prev) };
   const claims = await getCurrentUserClaims();
-  if (!claims) return { error: "Please sign in again.", attempt: next(prev) };
+  if (!claims) return { error: t.reschedule.errors.signIn, attempt: next(prev) };
   return finishReschedule(
     prev,
     await moveOrError(formData, {
@@ -60,19 +62,14 @@ async function moveOrError(
   return rescheduleBooking(target, startsAt.data);
 }
 
-const errors = {
-  invalid_time: "Choose a new time.",
-  not_allowed:
-    "This booking can no longer be changed online (it may have been cancelled, moved or already started). Please contact the salon.",
-  limit_reached: "This booking has been moved too many times online. Please contact the salon.",
-  slot_unavailable: "Sorry, this time has just been taken. Please choose another one.",
-} as const;
-
-function finishReschedule(
+async function finishReschedule(
   prev: RescheduleState,
   result: RescheduleResult | { ok: false; reason: "invalid_time" },
-): RescheduleState {
-  if (!result.ok) return { error: errors[result.reason], attempt: next(prev) };
+): Promise<RescheduleState> {
+  if (!result.ok) {
+    const { t } = await getRequestT();
+    return { error: t.reschedule.errors[result.reason], attempt: next(prev) };
+  }
 
   // The email carries the new manage link (the old one stopped working). Sent after the response.
   after(() =>
@@ -80,7 +77,7 @@ function finishReschedule(
       (error) => console.error("[email] booking moved:", error),
     ),
   );
-  redirect(`/book/confirmed/${result.bookingId}?moved=1`);
+  return redirectTo(`/book/confirmed/${result.bookingId}?moved=1`);
 }
 
 function next(prev: RescheduleState) {

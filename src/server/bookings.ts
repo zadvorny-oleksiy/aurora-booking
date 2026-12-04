@@ -2,6 +2,7 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 
+import { defaultLocale, isLocale, localized, type Locale } from "@/i18n/config";
 import { bookingRules } from "@/lib/booking-rules";
 import {
   bookingCancelledEmail,
@@ -49,6 +50,8 @@ export async function createBooking(
     customerId: string | null;
     /** Bookings made in the Telegram bot get notifications in that chat. */
     telegramChatId?: number;
+    /** Language of the emails and messages about this booking. */
+    locale?: Locale;
   },
   now = new Date(),
 ): Promise<CreateBookingResult> {
@@ -98,6 +101,7 @@ export async function createBooking(
         cancel_token_hash: cancel.hash,
         cancel_token_expires_at: slot.start,
         telegram_chat_id: context.telegramChatId ?? null,
+        locale: context.locale ?? defaultLocale,
       })
       .select("id")
       .single();
@@ -127,14 +131,17 @@ export type BookingSummary = {
 };
 
 const summarySelect =
-  "id, service_id, staff_id, status, starts_at, ends_at, reschedule_count, telegram_chat_id, services(name, price_cents), staff(name), payments(status)";
+  "id, service_id, staff_id, status, starts_at, ends_at, reschedule_count, telegram_chat_id, services(name, name_uk, price_cents), staff(name), payments(status)";
 
 /**
  * Non-personal details of a booking for the confirmation page (no name, email or phone).
  * Secret-key client: guests cannot read bookings through RLS, and the booking id (a random UUID
  * known only to the person who just booked) acts as the reference.
  */
-export async function getBookingSummary(bookingId: string): Promise<BookingSummary | null> {
+export async function getBookingSummary(
+  bookingId: string,
+  locale: Locale = defaultLocale,
+): Promise<BookingSummary | null> {
   const { data, error } = await createAdminClient()
     .from("bookings")
     .select(summarySelect)
@@ -142,35 +149,44 @@ export async function getBookingSummary(bookingId: string): Promise<BookingSumma
     .maybeSingle();
   if (error) throw error;
   if (!data) return null;
-  return toSummary(data);
+  return toSummary(data, locale);
 }
 
 export const emailSelect =
-  "id, service_id, staff_id, reschedule_count, status, customer_name, customer_email, telegram_chat_id, starts_at, ends_at, services(name, price_cents), staff(name), payments(status)";
+  "id, service_id, staff_id, reschedule_count, status, customer_name, customer_email, telegram_chat_id, locale, starts_at, ends_at, services(name, name_uk, price_cents), staff(name), payments(status)";
 
 export type EmailRow = {
   id: string;
   customer_name: string;
   customer_email: string;
   telegram_chat_id: number | null;
+  /** Language the booking was made in ("en" / "uk"). */
+  locale: string;
   starts_at: string;
   ends_at: string;
-  services: { name: string; price_cents: number };
+  services: { name: string; name_uk: string | null; price_cents: number };
   staff: { name: string };
 };
 
+/** The language to write to the customer in about this booking. */
+export function bookingLocale(row: { locale: string }): Locale {
+  return isLocale(row.locale) ? row.locale : defaultLocale;
+}
+
 export function emailData(row: EmailRow, cancelToken?: string): BookingEmailData {
   const siteUrl = getSiteUrl();
+  const locale = bookingLocale(row);
   return {
+    locale,
     customerName: row.customer_name,
-    serviceName: row.services.name,
+    serviceName: localized(locale, row.services.name, row.services.name_uk),
     staffName: row.staff.name,
     startsAt: row.starts_at,
     endsAt: row.ends_at,
     priceCents: row.services.price_cents,
     timeZone: getSalonTimeZone(),
-    siteUrl,
-    manageUrl: cancelToken ? `${siteUrl}/manage/${cancelToken}` : undefined,
+    siteUrl: `${siteUrl}/${locale}`,
+    manageUrl: cancelToken ? `${siteUrl}/${locale}/manage/${cancelToken}` : undefined,
   };
 }
 
@@ -203,19 +219,22 @@ export type CancelLinkState =
   | { state: "expired"; booking: BookingSummary }
   | { state: "invalid" };
 
-function toSummary(row: {
-  id: string;
-  service_id: string;
-  staff_id: string;
-  reschedule_count: number;
-  telegram_chat_id: number | null;
-  status: string;
-  starts_at: string;
-  ends_at: string;
-  services: { name: string; price_cents: number };
-  staff: { name: string };
-  payments: { status: PaymentStatus }[];
-}): BookingSummary {
+function toSummary(
+  row: {
+    id: string;
+    service_id: string;
+    staff_id: string;
+    reschedule_count: number;
+    telegram_chat_id: number | null;
+    status: string;
+    starts_at: string;
+    ends_at: string;
+    services: { name: string; name_uk: string | null; price_cents: number };
+    staff: { name: string };
+    payments: { status: PaymentStatus }[];
+  },
+  locale: Locale,
+): BookingSummary {
   return {
     id: row.id,
     serviceId: row.service_id,
@@ -225,7 +244,7 @@ function toSummary(row: {
     status: row.status,
     startsAt: row.starts_at,
     endsAt: row.ends_at,
-    serviceName: row.services.name,
+    serviceName: localized(locale, row.services.name, row.services.name_uk),
     priceCents: row.services.price_cents,
     staffName: row.staff.name,
     payment: paymentState(row.payments),
@@ -237,7 +256,11 @@ function toSummary(row: {
  * shows as "invalid" (it no longer identifies anything) — the page explains both cases.
  * Secret-key client: guests cannot read bookings through RLS; the token is the authorization.
  */
-export async function getBookingByCancelToken(token: string, now = new Date()) {
+export async function getBookingByCancelToken(
+  token: string,
+  locale: Locale = defaultLocale,
+  now = new Date(),
+) {
   const { data, error } = await createAdminClient()
     .from("bookings")
     .select(`${summarySelect}, cancel_token_expires_at`)
@@ -246,7 +269,7 @@ export async function getBookingByCancelToken(token: string, now = new Date()) {
   if (error) throw error;
   if (!data) return { state: "invalid" } satisfies CancelLinkState;
 
-  const booking = toSummary(data);
+  const booking = toSummary(data, locale);
   if (data.status === "cancelled") return { state: "cancelled", booking } satisfies CancelLinkState;
   const expired =
     data.status !== "confirmed" ||
@@ -277,7 +300,7 @@ export async function cancelBookingByToken(token: string) {
   if (!data) return null;
 
   await sendCancellationEmail(data).catch((e) => console.error("[email] cancellation:", e));
-  return toSummary(data);
+  return toSummary(data, bookingLocale(data));
 }
 
 /**
@@ -304,7 +327,11 @@ export async function cancelCustomerBooking(bookingId: string, customerId: strin
 }
 
 /** A signed-in customer's own booking (for the account's "Reschedule" page), or null. */
-export async function getCustomerBooking(bookingId: string, customerId: string) {
+export async function getCustomerBooking(
+  bookingId: string,
+  customerId: string,
+  locale: Locale = defaultLocale,
+) {
   // Secret-key client only to read the payment status (customers cannot read payments);
   // the customer_id filter limits it to the customer's own booking.
   const { data, error } = await createAdminClient()
@@ -314,7 +341,7 @@ export async function getCustomerBooking(bookingId: string, customerId: string) 
     .eq("customer_id", customerId)
     .maybeSingle();
   if (error) throw error;
-  return data ? toSummary(data) : null;
+  return data ? toSummary(data, locale) : null;
 }
 
 /** Who is moving the booking: the holder of the email link, or the signed-in customer. */

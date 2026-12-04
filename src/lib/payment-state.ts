@@ -11,17 +11,25 @@ export function paymentState(payments: { status: PaymentStatus }[]): PaymentStat
   return null;
 }
 
-/** How the price line reads for the customer and in the admin panel. */
-export function paymentLabel(state: PaymentState, bookingCancelled: boolean) {
+type PaymentTexts = {
+  paid: string;
+  paidCancelled: string;
+  refunded: string;
+  notCompleted: string;
+  atSalon: string;
+};
+
+/** How the price line reads for the customer and in the admin panel (texts: `t.payment`). */
+export function paymentLabel(state: PaymentState, bookingCancelled: boolean, t: PaymentTexts) {
   switch (state) {
     case "paid":
-      return bookingCancelled ? "paid online, the salon will refund it" : "paid online";
+      return bookingCancelled ? t.paidCancelled : t.paid;
     case "refunded":
-      return "paid online, refunded";
+      return t.refunded;
     case "pending":
     case "failed":
-      return "online payment not completed, pay at the salon";
+      return t.notCompleted;
     default:
-      return "pay at the salon";
+      return t.atSalon;
   }
 }

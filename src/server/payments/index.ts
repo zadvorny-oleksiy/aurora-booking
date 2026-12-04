@@ -102,7 +102,9 @@ export async function settlePayment(
 export async function getMockCheckout(providerRef: string) {
   const { data, error } = await createAdminClient()
     .from("payments")
-    .select("status, amount_cents, currency, booking_id, bookings(services(name), staff(name))")
+    .select(
+      "status, amount_cents, currency, booking_id, bookings(services(name, name_uk), staff(name))",
+    )
     .eq("provider", "mock")
     .eq("provider_ref", providerRef)
     .maybeSingle();
@@ -113,6 +115,8 @@ export async function getMockCheckout(providerRef: string) {
     amountCents: data.amount_cents,
     currency: data.currency,
     bookingId: data.booking_id,
-    description: `${data.bookings.services.name} with ${data.bookings.staff.name}`,
+    serviceName: data.bookings.services.name,
+    serviceNameUk: data.bookings.services.name_uk,
+    staffName: data.bookings.staff.name,
   };
 }

@@ -12,11 +12,12 @@ type RescheduleFormProps = {
   action: (prev: RescheduleState, formData: FormData) => Promise<RescheduleState>;
   /** Identifies the booking to the action: { token } or { bookingId }. */
   hidden: Record<string, string>;
-  dateLabel: string;
+  /** Texts in the page's language, ready-made by the server. */
+  texts: { noFreeTimes: string; freeTimes: string; move: string; moving: string };
   slots: SlotOption[];
 };
 
-export function RescheduleForm({ action, hidden, dateLabel, slots }: RescheduleFormProps) {
+export function RescheduleForm({ action, hidden, texts, slots }: RescheduleFormProps) {
   const [state, formAction, pending] = useActionState<RescheduleState, FormData>(action, {});
   const router = useRouter();
 
@@ -26,11 +27,7 @@ export function RescheduleForm({ action, hidden, dateLabel, slots }: RescheduleF
   }, [state.attempt, state.error, router]);
 
   if (slots.length === 0) {
-    return (
-      <p className="rounded-lg border bg-muted/50 p-4">
-        No free times on {dateLabel}. Please choose another date.
-      </p>
-    );
+    return <p className="rounded-lg border bg-muted/50 p-4">{texts.noFreeTimes}</p>;
   }
 
   return (
@@ -38,7 +35,7 @@ export function RescheduleForm({ action, hidden, dateLabel, slots }: RescheduleF
       {Object.entries(hidden).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
-      <SlotRadios slots={slots} legend={`Free times on ${dateLabel}`} />
+      <SlotRadios slots={slots} legend={texts.freeTimes} />
       {state.error && (
         <p role="alert" className="text-sm text-destructive">
           {state.error}
@@ -46,7 +43,7 @@ export function RescheduleForm({ action, hidden, dateLabel, slots }: RescheduleF
       )}
       <div>
         <Button type="submit" size="lg" className="h-10 px-6" disabled={pending}>
-          {pending ? "Moving…" : "Move booking"}
+          {pending ? texts.moving : texts.move}
         </Button>
       </div>
     </form>

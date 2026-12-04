@@ -2,17 +2,19 @@ import "server-only";
 
 import { after } from "next/server";
 
+import { localized, type Locale } from "@/i18n/config";
+import { getDictionary, validationMessage } from "@/i18n/dictionaries";
 import { bookingRules } from "@/lib/booking-rules";
-import { getSalonTimeZone } from "@/lib/env";
+import { getSalonTimeZone, getSiteUrl } from "@/lib/env";
 import { formatCalendarChip, formatDate, formatTime } from "@/lib/format";
 import { decodeCallback, encodeCallback, type Callback } from "@/lib/telegram/callback";
 import {
   bookingLines,
   bookingNotice,
-  DEMO_LINE,
+  demoLine,
   isButtonUrl,
   serviceButtonLabel,
-  WELCOME,
+  welcome,
 } from "@/lib/telegram/messages";
 import {
   escapeTelegramHtml as esc,
@@ -24,10 +26,14 @@ import { createBookingSchema } from "@/lib/validation/booking";
 import { telegramLinkCodeSchema, type TelegramUpdate } from "@/lib/validation/telegram";
 import { addDays, zonedDate } from "@/lib/zoned-time";
 import { getAvailability } from "@/server/availability";
-import { createBooking, emailSelect, sendBookingConfirmation } from "@/server/bookings";
+import {
+  bookingLocale,
+  createBooking,
+  emailSelect,
+  sendBookingConfirmation,
+} from "@/server/bookings";
 import { createCancelToken, hashCancelToken } from "@/server/cancel-tokens";
 import { getServices, getStaffForService } from "@/server/catalog";
-import { getSiteUrl } from "@/lib/env";
 import { createAdminClient } from "@/server/supabase-admin";
 import {
   answerCallback,
@@ -44,6 +50,9 @@ import { notifyTelegram } from "@/server/telegram/notify";
  * and the actual booking goes through the same createBooking() as the website: rate limits, server-side
  * slot check, exclusion constraint. The bot is just another form in front of it.
  *
+ * The bot speaks the language of the user's Telegram app (Ukrainian or English); a booking made here
+ * remembers it, so its emails and reminders come in the same language.
+ *
  * Secret-key client: the bot has no Supabase user; it reads and writes only its own session rows and
  * bookings linked to the chat it is talking to.
  */
@@ -55,8 +64,15 @@ const DAYS_PER_PAGE = 7;
 const LAST_PAGE = Math.floor(bookingRules.maxDaysAhead / DAYS_PER_PAGE);
 
 export async function handleTelegramUpdate(update: TelegramUpdate) {
-  if (update.callback_query) return handleCallback(update.callback_query);
-  if (update.message) return handleMessage(update.message);
+  if (update.callback_query) {
+    return handleCallback(update.callback_query, botLocale(update.callback_query.from));
+  }
+  if (update.message) return handleMessage(update.message, botLocale(update.message.from));
+}
+
+/** Ukrainian for Ukrainian-language Telegram apps, English for everyone else. */
+export function botLocale(from?: { language_code?: string }): Locale {
+  return from?.language_code?.toLowerCase().startsWith("uk") ? "uk" : "en";
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -104,7 +120,8 @@ async function takeSession(chatId: number): Promise<Session | null> {
 // Text messages and commands
 // ---------------------------------------------------------------------------------------------
 
-async function handleMessage(message: Message) {
+async function handleMessage(message: Message, lc: Locale) {
+  const t = getDictionary(lc).bot;
   if (message.chat.type !== "private" || !message.from || message.from.is_bot) return;
   const chatId = message.chat.id;
   const text = message.text?.trim() ?? "";
@@ -114,12 +131,12 @@ async function handleMessage(message: Message) {
     const [, name, argument] = command;
     switch (name) {
       case "start":
-        if (argument) return linkWebsiteBooking(chatId, argument.trim());
-        return sendMessage(chatId, WELCOME, {
+        if (argument) return linkWebsiteBooking(chatId, argument.trim(), lc);
+        return sendMessage(chatId, welcome(lc), {
           inline_keyboard: [
             [
               {
-                text: "📅 Book an appointment",
+                text: t.bookButton,
                 callback_data: encodeCallback({ kind: "restart" }),
               },
             ],
@@ -127,26 +144,25 @@ async function handleMessage(message: Message) {
         });
       case "book":
         await saveSession(chatId, { step: "service" });
-        return sendMessage(chatId, ...(await serviceStep()));
+        return sendMessage(chatId, ...(await serviceStep(lc)));
       case "mybookings":
-        return listMyBookings(chatId);
+        return listMyBookings(chatId, lc);
       case "stop":
         await clearSession(chatId);
-        return sendMessage(chatId, "Stopped. Start again any time with /book.", {
-          remove_keyboard: true,
-        });
+        return sendMessage(chatId, t.stopped, { remove_keyboard: true });
       default:
-        return sendMessage(chatId, WELCOME);
+        return sendMessage(chatId, welcome(lc));
     }
   }
 
   const session = await loadSession(chatId);
-  if (session?.step === "phone") return receivePhone(chatId, session, message);
-  if (session?.step === "email") return receiveEmail(chatId, session, text);
-  return sendMessage(chatId, "To make a booking, send /book. Your bookings: /mybookings.");
+  if (session?.step === "phone") return receivePhone(chatId, session, message, lc);
+  if (session?.step === "email") return receiveEmail(chatId, session, text, lc);
+  return sendMessage(chatId, t.hint);
 }
 
-async function receivePhone(chatId: number, session: Session, message: Message) {
+async function receivePhone(chatId: number, session: Session, message: Message, lc: Locale) {
+  const t = getDictionary(lc);
   // A shared contact must be the sender's own, not someone else's card.
   const shared =
     message.contact && message.contact.user_id === message.from?.id
@@ -157,37 +173,39 @@ async function receivePhone(chatId: number, session: Session, message: Message) 
   if (!phone.success) {
     return sendMessage(
       chatId,
-      `${esc(phone.error.issues[0].message)} Or press “Share my phone number”.`,
+      `${esc(validationMessage(t, phone.error.issues[0].message))} ${t.bot.orShare}`,
     );
   }
   await saveSession(chatId, { ...session, step: "email", phone: phone.data });
-  return sendMessage(
-    chatId,
-    "📧 Your email? We send the confirmation and a link to change or cancel the booking there.",
-    { remove_keyboard: true },
-  );
+  return sendMessage(chatId, t.bot.askEmail, { remove_keyboard: true });
 }
 
-async function receiveEmail(chatId: number, session: Session, text: string) {
+async function receiveEmail(chatId: number, session: Session, text: string, lc: Locale) {
   const email = createBookingSchema.shape.customerEmail.safeParse(text);
-  if (!email.success) return sendMessage(chatId, esc(email.error.issues[0].message));
+  if (!email.success) {
+    return sendMessage(
+      chatId,
+      esc(validationMessage(getDictionary(lc), email.error.issues[0].message)),
+    );
+  }
   const next = { ...session, step: "confirm" as const, email: email.data };
   await saveSession(chatId, next);
-  return sendMessage(chatId, ...(await confirmStep(next)));
+  return sendMessage(chatId, ...(await confirmStep(next, lc)));
 }
 
 // ---------------------------------------------------------------------------------------------
 // Buttons
 // ---------------------------------------------------------------------------------------------
 
-async function handleCallback(query: CallbackQuery) {
+async function handleCallback(query: CallbackQuery, lc: Locale) {
+  const t = getDictionary(lc).bot;
   const chatId = query.message?.chat.id;
   const messageId = query.message?.message_id;
   if (!chatId || !messageId || query.message?.chat.type !== "private") {
     return answerCallback(query.id);
   }
   const callback = decodeCallback(query.data);
-  if (!callback) return answerCallback(query.id, "This button has expired.");
+  if (!callback) return answerCallback(query.id, t.buttonExpired);
 
   await answerCallback(query.id);
   const show = (screen: [string, { inline_keyboard: InlineKeyboard }]) =>
@@ -195,16 +213,16 @@ async function handleCallback(query: CallbackQuery) {
 
   if (callback.kind === "restart") {
     await saveSession(chatId, { step: "service" });
-    return show(await serviceStep());
+    return show(await serviceStep(lc));
   }
-  if (callback.kind === "manage") return sendManageLink(chatId, callback.bookingId);
-  if (callback.kind === "confirm") return confirmBooking(chatId, messageId);
+  if (callback.kind === "manage") return sendManageLink(chatId, callback.bookingId, lc);
+  if (callback.kind === "confirm") return confirmBooking(chatId, messageId, lc);
 
   const session = await loadSession(chatId);
   const next = session && advance(session, callback);
   if (!next) {
     await saveSession(chatId, { step: "service" });
-    return show(await serviceStep("That step has expired, let's start again."));
+    return show(await serviceStep(lc, t.expired));
   }
 
   if (next.step === "phone") {
@@ -213,26 +231,22 @@ async function handleCallback(query: CallbackQuery) {
     if (!free) {
       const back = { ...next, step: "time" as const, startsAt: undefined };
       await saveSession(chatId, back);
-      return show(await timeStep(back, "Sorry, this time has just been taken."));
+      return show(await timeStep(back, lc, t.slotTaken));
     }
     await saveSession(chatId, { ...next, name: nameFromProfile(query.from) });
-    await editMessage(chatId, messageId, await chosenSummary(next));
-    return sendMessage(
-      chatId,
-      "📱 Your phone number? Press the button below, or type it (e.g. +380 44 123 4567).",
-      {
-        keyboard: [[{ text: "Share my phone number", request_contact: true }]],
-        resize_keyboard: true,
-        one_time_keyboard: true,
-      },
-    );
+    await editMessage(chatId, messageId, await chosenSummary(next, lc));
+    return sendMessage(chatId, t.askPhone, {
+      keyboard: [[{ text: t.sharePhone, request_contact: true }]],
+      resize_keyboard: true,
+      one_time_keyboard: true,
+    });
   }
 
   await saveSession(chatId, next);
-  if (next.step === "service") return show(await serviceStep());
-  if (next.step === "staff") return show(await staffStep(next));
-  if (next.step === "date") return show(await dateStep(next, weekOf(next, callback)));
-  if (next.step === "time") return show(await timeStep(next));
+  if (next.step === "service") return show(await serviceStep(lc));
+  if (next.step === "staff") return show(await staffStep(next, lc));
+  if (next.step === "date") return show(await dateStep(next, weekOf(next, callback), lc));
+  if (next.step === "time") return show(await timeStep(next, lc));
 }
 
 /** The conversation's state machine: which button is valid at which step, and what it leads to. */
@@ -288,37 +302,39 @@ const button = (text: string, callback: Callback) => ({
   callback_data: encodeCallback(callback),
 });
 
-async function serviceStep(note?: string): Promise<Screen> {
-  const services = await getServices();
+async function serviceStep(lc: Locale, note?: string): Promise<Screen> {
+  const services = await getServices(lc);
   return [
-    [note, "<b>Step 1 of 3.</b> Choose a service:", DEMO_LINE].filter(Boolean).join("\n\n"),
+    [note, getDictionary(lc).bot.step1, demoLine(lc)].filter(Boolean).join("\n\n"),
     {
       inline_keyboard: services.map((s) => [
-        button(serviceButtonLabel(s), { kind: "service", serviceId: s.id }),
+        button(serviceButtonLabel(s, lc), { kind: "service", serviceId: s.id }),
       ]),
     },
   ];
 }
 
-async function staffStep(s: Session): Promise<Screen> {
+async function staffStep(s: Session, lc: Locale): Promise<Screen> {
+  const t = getDictionary(lc);
   const [service, staff] = await Promise.all([
-    findService(s.serviceId!),
-    getStaffForService(s.serviceId!),
+    findService(s.serviceId!, lc),
+    getStaffForService(s.serviceId!, lc),
   ]);
   return [
-    `<b>${esc(service?.name ?? "Service")}</b>\n\n<b>Step 2 of 3.</b> Choose a specialist:`,
+    `<b>${esc(service?.name ?? t.details.service)}</b>\n\n${t.bot.step2}`,
     {
       inline_keyboard: [
-        [button("Any available specialist", { kind: "staff", staffId: "any" })],
+        [button(t.bot.anySpecialist, { kind: "staff", staffId: "any" })],
         ...staff.map((m) => [button(m.name, { kind: "staff", staffId: m.id })]),
-        [button("« Back", { kind: "back", to: "service" })],
+        [button(t.bot.back, { kind: "back", to: "service" })],
       ],
     },
   ];
 }
 
 /** One page of dates; only days that still have free times get a button. */
-async function dateStep(s: Session, page: number, note?: string): Promise<Screen> {
+async function dateStep(s: Session, page: number, lc: Locale, note?: string): Promise<Screen> {
+  const t = getDictionary(lc).bot;
   const timeZone = getSalonTimeZone();
   const today = zonedDate(new Date(), timeZone);
   const lastDay = addDays(today, bookingRules.maxDaysAhead);
@@ -331,85 +347,83 @@ async function dateStep(s: Session, page: number, note?: string): Promise<Screen
   const open = free.filter((d) => d.count > 0);
 
   const dayButtons = open.map(({ date }) => {
-    const chip = formatCalendarChip(date);
+    const chip = formatCalendarChip(date, lc);
     return button(`${chip.weekday} ${chip.day}`, { kind: "date", date });
   });
   const rows: InlineKeyboard = [];
   for (let i = 0; i < dayButtons.length; i += 2) rows.push(dayButtons.slice(i, i + 2));
-  const nav = [button("« Back", { kind: "back", to: "staff" })];
-  if (page > 0) nav.push(button("‹ Earlier", { kind: "week", offset: page - 1 }));
-  if (page < LAST_PAGE) nav.push(button("Later ›", { kind: "week", offset: page + 1 }));
+  const nav = [button(t.back, { kind: "back", to: "staff" })];
+  if (page > 0) nav.push(button(t.earlier, { kind: "week", offset: page - 1 }));
+  if (page < LAST_PAGE) nav.push(button(t.later, { kind: "week", offset: page + 1 }));
   rows.push(nav);
 
-  const heading = await stepHeading(s);
-  const body =
-    open.length > 0
-      ? "<b>Step 3 of 3.</b> Choose a day:"
-      : "No free times on these days. Try later dates.";
+  const heading = await stepHeading(s, lc);
+  const body = open.length > 0 ? t.step3 : t.noDays;
   return [[note, heading, body].filter(Boolean).join("\n\n"), { inline_keyboard: rows }];
 }
 
-async function timeStep(s: Session, note?: string): Promise<Screen> {
+async function timeStep(s: Session, lc: Locale, note?: string): Promise<Screen> {
+  const t = getDictionary(lc).bot;
   const timeZone = getSalonTimeZone();
   const slots = await slotsFor(s, s.date!);
   const timeButtons = slots.map((slot) =>
-    button(formatTime(slot.start, timeZone), { kind: "time", startsAt: slot.start }),
+    button(formatTime(slot.start, timeZone, lc), { kind: "time", startsAt: slot.start }),
   );
   const rows: InlineKeyboard = [];
   for (let i = 0; i < timeButtons.length; i += 4) rows.push(timeButtons.slice(i, i + 4));
-  rows.push([button("« Other days", { kind: "back", to: "date" })]);
+  rows.push([button(t.otherDays, { kind: "back", to: "date" })]);
 
-  const body =
-    slots.length > 0
-      ? `Free times on <b>${formatDate(s.date!)}</b> (${esc(timeZone)}):`
-      : `No free times left on ${formatDate(s.date!)}.`;
+  const date = formatDate(s.date!, { locale: lc });
+  const body = slots.length > 0 ? t.freeTimesOn(date, esc(timeZone)) : t.noTimesLeft(date);
   return [
-    [note, await stepHeading(s), body].filter(Boolean).join("\n\n"),
+    [note, await stepHeading(s, lc), body].filter(Boolean).join("\n\n"),
     { inline_keyboard: rows },
   ];
 }
 
-async function confirmStep(s: Session): Promise<Screen> {
+async function confirmStep(s: Session, lc: Locale): Promise<Screen> {
+  const t = getDictionary(lc).bot;
   return [
     [
-      "<b>Check your booking</b>",
-      await chosenSummary(s),
+      t.check,
+      await chosenSummary(s, lc),
       `👤 ${esc(s.name ?? "")}\n📱 ${esc(s.phone ?? "")}\n📧 ${esc(s.email ?? "")}`,
-      DEMO_LINE,
+      demoLine(lc),
     ].join("\n\n"),
     {
       inline_keyboard: [
-        [button("✅ Confirm booking", { kind: "confirm" })],
-        [button("Start over", { kind: "restart" })],
+        [button(t.confirm, { kind: "confirm" })],
+        [button(t.startOver, { kind: "restart" })],
       ],
     },
   ];
 }
 
-async function stepHeading(s: Session) {
-  const service = await findService(s.serviceId!);
-  const staffName = await findStaffName(s);
-  return `<b>${esc(service?.name ?? "Service")}</b> · ${esc(staffName)}`;
+async function stepHeading(s: Session, lc: Locale) {
+  const service = await findService(s.serviceId!, lc);
+  const staffName = await findStaffName(s, lc);
+  return `<b>${esc(service?.name ?? getDictionary(lc).details.service)}</b> · ${esc(staffName)}`;
 }
 
-async function chosenSummary(s: Session) {
-  const service = await findService(s.serviceId!);
+async function chosenSummary(s: Session, lc: Locale) {
+  const service = await findService(s.serviceId!, lc);
   const timeZone = getSalonTimeZone();
   return [
-    `💇 ${esc(service?.name ?? "Service")}`,
-    `👤 ${esc(await findStaffName(s))}`,
-    `📅 ${formatDate(s.date!)}, ${formatTime(s.startsAt!, timeZone)}`,
+    `💇 ${esc(service?.name ?? getDictionary(lc).details.service)}`,
+    `👤 ${esc(await findStaffName(s, lc))}`,
+    `📅 ${formatDate(s.date!, { locale: lc })}, ${formatTime(s.startsAt!, timeZone, lc)}`,
   ].join("\n");
 }
 
-async function findService(id: string) {
-  return (await getServices()).find((x) => x.id === id);
+async function findService(id: string, lc: Locale) {
+  return (await getServices(lc)).find((x) => x.id === id);
 }
 
-async function findStaffName(s: Session) {
-  if (s.staffId === "any" || !s.staffId) return "Any available specialist";
-  const staff = await getStaffForService(s.serviceId!);
-  return staff.find((m) => m.id === s.staffId)?.name ?? "Specialist";
+async function findStaffName(s: Session, lc: Locale) {
+  const t = getDictionary(lc);
+  if (s.staffId === "any" || !s.staffId) return t.bot.anySpecialist;
+  const staff = await getStaffForService(s.serviceId!, lc);
+  return staff.find((m) => m.id === s.staffId)?.name ?? t.details.specialist;
 }
 
 function slotsFor(s: Session, date: string) {
@@ -429,7 +443,8 @@ async function isStillFree(s: Session) {
 // Booking, linking and managing
 // ---------------------------------------------------------------------------------------------
 
-async function confirmBooking(chatId: number, messageId: number) {
+async function confirmBooking(chatId: number, messageId: number, lc: Locale) {
+  const t = getDictionary(lc).bot;
   const session = await takeSession(chatId);
   const input = createBookingSchema.safeParse({
     serviceId: session?.serviceId,
@@ -440,26 +455,20 @@ async function confirmBooking(chatId: number, messageId: number) {
     customerPhone: session?.phone,
   });
   if (session?.step !== "confirm" || !input.success) {
-    return editMessage(
-      chatId,
-      messageId,
-      "This booking has already been sent or has expired. Start again with /book.",
-    );
+    return editMessage(chatId, messageId, t.alreadySent);
   }
 
   const result = await createBooking(input.data, {
     clientIp: `telegram:${chatId}`,
     customerId: null,
     telegramChatId: chatId,
+    locale: lc,
   });
   if (!result.ok) {
     const retry = { ...session, step: "time" as const, startsAt: undefined };
     await saveSession(chatId, retry);
-    const note =
-      result.reason === "rate_limited"
-        ? "Too many booking attempts. Please wait a few minutes and try again."
-        : "Sorry, this time has just been taken. Please choose another one.";
-    const [text, keyboard] = await timeStep(retry, note);
+    const note = result.reason === "rate_limited" ? t.rateLimited : t.slotTakenRetry;
+    const [text, keyboard] = await timeStep(retry, lc, note);
     return editMessage(chatId, messageId, text, keyboard.inline_keyboard);
   }
 
@@ -469,18 +478,18 @@ async function confirmBooking(chatId: number, messageId: number) {
       console.error("[email] telegram booking confirmation:", error),
     ),
   );
-  const row = await bookingRow(result.bookingId);
-  const manageUrl = `${getSiteUrl()}/manage/${result.cancelToken}`;
+  const row = await bookingRow(result.bookingId, lc);
+  const manageUrl = `${getSiteUrl()}/${lc}/manage/${result.cancelToken}`;
   await editMessage(
     chatId,
     messageId,
-    `${bookingNotice("confirmed", row, manageUrl)}\n\nWe will remind you here the day before. ${DEMO_LINE}`,
-    isButtonUrl(manageUrl) ? [[{ text: "Change or cancel", url: manageUrl }]] : undefined,
+    `${bookingNotice("confirmed", row, lc, manageUrl)}\n\n${t.remindHere} ${demoLine(lc)}`,
+    isButtonUrl(manageUrl) ? [[{ text: t.manage, url: manageUrl }]] : undefined,
   );
 }
 
 /** /start <code> from the "Get reminders in Telegram" button on the website. */
-async function linkWebsiteBooking(chatId: number, code: string) {
+async function linkWebsiteBooking(chatId: number, code: string, lc: Locale) {
   const parsed = telegramLinkCodeSchema.safeParse(code);
   const { data, error } = parsed.success
     ? await createAdminClient()
@@ -494,42 +503,46 @@ async function linkWebsiteBooking(chatId: number, code: string) {
     : { data: null, error: null };
   if (error) throw error;
   if (!data) {
-    return sendMessage(chatId, "This link has expired or was already used.\n\n" + WELCOME);
+    return sendMessage(chatId, `${getDictionary(lc).bot.linkExpired}\n\n${welcome(lc)}`);
   }
   await notifyTelegram(data, "linked");
 }
 
-async function listMyBookings(chatId: number) {
+async function listMyBookings(chatId: number, lc: Locale) {
+  const t = getDictionary(lc).bot;
   const { data, error } = await createAdminClient()
     .from("bookings")
-    .select("id, starts_at, ends_at, services(name, price_cents), staff(name)")
+    .select("id, starts_at, ends_at, services(name, name_uk, price_cents), staff(name)")
     .eq("telegram_chat_id", chatId)
     .eq("status", "confirmed")
     .gt("starts_at", new Date().toISOString())
     .order("starts_at")
     .limit(10);
   if (error) throw error;
-  if (data.length === 0) return sendMessage(chatId, "No upcoming bookings. Make one with /book.");
+  if (data.length === 0) return sendMessage(chatId, t.noUpcoming);
 
   const timeZone = getSalonTimeZone();
   const text = data
     .map((b, i) =>
       [
         `<b>${i + 1}.</b>`,
-        bookingLines({
-          serviceName: b.services.name,
-          staffName: b.staff.name,
-          startsAt: b.starts_at,
-          endsAt: b.ends_at,
-          priceCents: b.services.price_cents,
-          timeZone,
-        }),
+        bookingLines(
+          {
+            serviceName: localized(lc, b.services.name, b.services.name_uk),
+            staffName: b.staff.name,
+            startsAt: b.starts_at,
+            endsAt: b.ends_at,
+            priceCents: b.services.price_cents,
+            timeZone,
+          },
+          lc,
+        ),
       ].join("\n"),
     )
     .join("\n\n");
-  return sendMessage(chatId, `<b>Your upcoming bookings</b>\n\n${text}`, {
+  return sendMessage(chatId, `${t.upcoming}\n\n${text}`, {
     inline_keyboard: data.map((b, i) => [
-      button(`Change or cancel #${i + 1}`, { kind: "manage", bookingId: b.id }),
+      button(t.manageNumbered(i + 1), { kind: "manage", bookingId: b.id }),
     ]),
   });
 }
@@ -538,7 +551,8 @@ async function listMyBookings(chatId: number) {
  * A fresh link to the website's manage page for a booking of THIS chat. Only hashes are stored, so
  * the link cannot be looked up — a new one is issued (and older ones stop working).
  */
-async function sendManageLink(chatId: number, bookingId: string) {
+async function sendManageLink(chatId: number, bookingId: string, lc: Locale) {
+  const t = getDictionary(lc).bot;
   const manage = createCancelToken();
   const { data, error } = await createAdminClient()
     .from("bookings")
@@ -547,30 +561,29 @@ async function sendManageLink(chatId: number, bookingId: string) {
     .eq("telegram_chat_id", chatId)
     .eq("status", "confirmed")
     .gt("starts_at", new Date().toISOString())
-    .select("id")
+    .select("id, locale")
     .maybeSingle();
   if (error) throw error;
-  if (!data) return sendMessage(chatId, "This booking can no longer be changed online.");
+  if (!data) return sendMessage(chatId, t.cannotChange);
 
-  const url = `${getSiteUrl()}/manage/${manage.token}`;
+  // The website page opens in the booking's language, like its emails.
+  const url = `${getSiteUrl()}/${bookingLocale(data)}/manage/${manage.token}`;
   return sendMessage(
     chatId,
-    isButtonUrl(url)
-      ? "Open the page to move or cancel this booking. Older links stop working."
-      : `Move or cancel this booking: ${esc(url)}`,
-    isButtonUrl(url) ? { inline_keyboard: [[{ text: "Change or cancel", url }]] } : undefined,
+    isButtonUrl(url) ? t.openPage : t.manageText(esc(url)),
+    isButtonUrl(url) ? { inline_keyboard: [[{ text: t.manage, url }]] } : undefined,
   );
 }
 
-async function bookingRow(bookingId: string) {
+async function bookingRow(bookingId: string, lc: Locale) {
   const { data, error } = await createAdminClient()
     .from("bookings")
-    .select("starts_at, ends_at, services(name, price_cents), staff(name)")
+    .select("starts_at, ends_at, services(name, name_uk, price_cents), staff(name)")
     .eq("id", bookingId)
     .single();
   if (error) throw error;
   return {
-    serviceName: data.services.name,
+    serviceName: localized(lc, data.services.name, data.services.name_uk),
     staffName: data.staff.name,
     startsAt: data.starts_at,
     endsAt: data.ends_at,

@@ -46,6 +46,20 @@ await call("setMyDescription", {
   description:
     "Book a hair, nail or brow appointment at Aurora Studio. Portfolio demo: a fictional salon, no real appointments.",
 });
+// Ukrainian-language Telegram apps see these instead (the bot answers them in Ukrainian too).
+await call("setMyCommands", {
+  language_code: "uk",
+  commands: [
+    { command: "book", description: "Записатися" },
+    { command: "mybookings", description: "Ваші майбутні записи" },
+    { command: "stop", description: "Зупинити поточний запис" },
+  ],
+});
+await call("setMyDescription", {
+  language_code: "uk",
+  description:
+    "Запис на стрижку, манікюр чи брови в Aurora Studio. Демо для портфоліо: вигаданий салон, справжніх записів немає.",
+});
 
 console.log(`Webhook set for @${me.username} → ${siteUrl}/api/telegram/webhook`);
 console.log(

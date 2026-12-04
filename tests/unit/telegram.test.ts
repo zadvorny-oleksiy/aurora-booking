@@ -86,17 +86,24 @@ describe("booking messages", () => {
   };
 
   it("shows the salon's local time and escapes names", () => {
-    const text = bookingNotice("confirmed", d);
+    const text = bookingNotice("confirmed", d, "en");
     expect(text).toContain("Mon, 7 Dec 2026, 09:00–09:30");
     expect(text).toContain("Brow &lt;shaping&gt;");
     expect(text).toContain("€18.00");
   });
 
+  it("speaks Ukrainian when the booking is Ukrainian", () => {
+    const text = bookingNotice("reminder", d, "uk");
+    expect(text).toContain("Чекаємо вас завтра");
+    expect(text).toContain("пн, 7 груд. 2026 р., 09:00–09:30");
+    expect(text).toContain("18,00\u00a0€");
+  });
+
   it("puts a localhost link into the text, because Telegram rejects it on a button", () => {
-    expect(bookingNotice("reminder", d, "http://localhost:3000/manage/abc")).toContain(
+    expect(bookingNotice("reminder", d, "en", "http://localhost:3000/manage/abc")).toContain(
       "http://localhost:3000/manage/abc",
     );
-    expect(bookingNotice("reminder", d, "https://aurora.example/manage/abc")).not.toContain(
+    expect(bookingNotice("reminder", d, "en", "https://aurora.example/manage/abc")).not.toContain(
       "/manage/",
     );
     expect(isButtonUrl("https://aurora.example/manage/abc")).toBe(true);

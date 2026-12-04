@@ -32,7 +32,7 @@ test("the demo admin can look around but not change anything", async ({ browser 
     .getByRole("link", { name: "Calendar" })
     .click();
   await expect(page.getByRole("heading", { name: "Calendar" })).toBeVisible();
-  await page.locator('main a[href^="/admin/bookings/"]:not([href$="/new"])').first().click();
+  await page.locator('main a[href*="/admin/bookings/"]:not([href$="/new"])').first().click();
   await expect(page.getByRole("heading", { name: "Booking", exact: true })).toBeVisible();
   await expect(page.getByLabel("Status", { exact: true })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Save status" })).toHaveCount(0);
@@ -62,7 +62,7 @@ test("an admin manages a service, and customers see the change", async ({ browse
   await signInAsAdmin(page);
 
   await page.goto("/admin/services/new");
-  await page.getByLabel("Name").fill(name);
+  await page.getByLabel("Name", { exact: true }).fill(name);
   await page.getByLabel("Duration (minutes)").fill("40");
   await page.getByLabel("Price (EUR)").fill("12,5");
   await page.getByRole("button", { name: "Create service" }).click();

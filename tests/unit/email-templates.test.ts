@@ -8,6 +8,7 @@ import {
 } from "@/lib/email-templates";
 
 const data = {
+  locale: "en" as const,
   customerName: "Anna",
   serviceName: "Women's haircut",
   staffName: "Olivia Hart",
@@ -66,5 +67,22 @@ describe("bookingCancelledEmail", () => {
     expect(email.subject).toBe("Booking cancelled: Women's haircut");
     expect(email.text).not.toContain("/manage/");
     expect(email.text).toContain("https://aurora.example/book");
+  });
+});
+
+describe("emails in Ukrainian", () => {
+  const uk = { ...data, locale: "uk" as const, serviceName: "Жіноча стрижка" };
+
+  it("writes the whole email in the booking's language", () => {
+    const email = bookingConfirmationEmail(uk);
+    expect(email.subject).toBe("Запис підтверджено: Жіноча стрижка, пн, 7 груд. 2026 р.");
+    expect(email.text).toContain("Час: 09:00–10:00 (Europe/Kyiv)");
+    expect(email.text).toContain("Ціна: 45,00\u00a0€");
+    expect(email.text).toContain("Перенести або скасувати: https://aurora.example/manage/abc");
+    expect(email.html).toContain('<html lang="uk">');
+  });
+
+  it("uses Ukrainian for the reminder subject", () => {
+    expect(bookingReminderEmail(uk).subject).toBe("Нагадування: Жіноча стрижка завтра о 09:00");
   });
 });

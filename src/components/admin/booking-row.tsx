@@ -1,12 +1,14 @@
-import Link from "next/link";
+import Link from "@/components/locale-link";
 
 import { StatusBadge } from "@/components/admin/status-badge";
+import { localized } from "@/i18n/config";
+import { getT } from "@/i18n/server";
 import { formatTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { AdminBooking } from "@/server/admin-bookings";
 
 /** One booking in a list: time, service, customer, specialist and status; links to its page. */
-export function BookingRow({
+export async function BookingRow({
   booking,
   timeZone,
   showStaff = true,
@@ -17,6 +19,7 @@ export function BookingRow({
   showStaff?: boolean;
   compact?: boolean;
 }) {
+  const { locale } = await getT();
   return (
     <Link
       href={`/admin/bookings/${booking.id}`}
@@ -27,11 +30,12 @@ export function BookingRow({
     >
       <span className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-medium tabular-nums">
-          {formatTime(booking.starts_at, timeZone)}–{formatTime(booking.ends_at, timeZone)}
+          {formatTime(booking.starts_at, timeZone, locale)}–
+          {formatTime(booking.ends_at, timeZone, locale)}
         </span>
         {!compact && <StatusBadge status={booking.status} />}
       </span>
-      <span>{booking.services.name}</span>
+      <span>{localized(locale, booking.services.name, booking.services.name_uk)}</span>
       <span className="text-muted-foreground">
         {booking.customer_name}
         {showStaff && ` · ${booking.staff.name}`}

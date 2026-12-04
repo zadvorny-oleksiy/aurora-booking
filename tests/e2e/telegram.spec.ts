@@ -41,7 +41,13 @@ test.beforeAll(async () => {
 test.afterAll(() => new Promise<void>((resolve) => fakeTelegram.close(() => resolve())));
 
 let updateId = 1;
-const user = (chatId: number) => ({ id: chatId, first_name: "Tg", last_name: "Customer" });
+let languageCode = "en";
+const user = (chatId: number) => ({
+  id: chatId,
+  first_name: "Tg",
+  last_name: "Customer",
+  language_code: languageCode,
+});
 
 async function post(request: APIRequestContext, update: object, secret = SECRET) {
   sent = [];
@@ -182,6 +188,22 @@ test("book in Telegram from /book to confirmation, once", async ({ request }) =>
   expect(s.text).toContain("can no longer be changed");
 });
 
+test("the bot speaks Ukrainian to a Ukrainian Telegram app", async ({ request }) => {
+  languageCode = "uk";
+  try {
+    const chatId = newChatId();
+    let s = screen(await post(request, message(chatId, { text: "/book" })));
+    expect(s.text).toContain("Оберіть послугу");
+    const brows = s.buttons.find((b) => b.text.startsWith("Корекція брів"))!;
+    expect(brows.text).toContain("30 хв");
+    s = screen(await post(request, press(chatId, brows.callback_data!)));
+    expect(s.text).toContain("Оберіть майстра");
+    expect(s.buttons.map((b) => b.text)).toContain("Будь-який вільний майстер");
+  } finally {
+    languageCode = "en";
+  }
+});
+
 test("a website booking gets Telegram notifications with a one-time link", async ({ request }) => {
   const chatId = newChatId();
   const start = new Date(Date.UTC(2031, 0, 1) + Math.floor(Math.random() * 50_000) * 60_000);
@@ -200,7 +222,9 @@ test("a website booking gets Telegram notifications with a one-time link", async
     .single();
   if (error) throw error;
 
-  const redirect = await request.get(`/book/confirmed/${booking.id}/telegram`, { maxRedirects: 0 });
+  const redirect = await request.get(`/en/book/confirmed/${booking.id}/telegram`, {
+    maxRedirects: 0,
+  });
   expect(redirect.status()).toBe(303);
   const location = redirect.headers().location;
   expect(location).toMatch(/^https:\/\/t\.me\/AuroraE2EBot\?start=[A-Za-z0-9_-]{43}$/);

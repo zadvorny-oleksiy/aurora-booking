@@ -3,7 +3,7 @@ import "server-only";
 import type { AdminContext } from "@/server/admin";
 
 export const adminBookingSelect =
-  "id, status, starts_at, ends_at, customer_name, staff_id, services(name), staff(name)";
+  "id, status, starts_at, ends_at, customer_name, staff_id, services(name, name_uk), staff(name)";
 
 /** Bookings that start inside [startIso, endIso), for the admin calendar and dashboard. */
 export async function listBookings(

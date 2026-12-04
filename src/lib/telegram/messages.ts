@@ -1,3 +1,5 @@
+import type { Locale } from "@/i18n/config";
+import { getDictionary } from "@/i18n/dictionaries";
 import { formatDate, formatDuration, formatPrice, formatTime } from "@/lib/format";
 import { escapeTelegramHtml as esc } from "@/lib/telegram/session";
 import { zonedDate } from "@/lib/zoned-time";
@@ -13,35 +15,34 @@ export type TelegramBookingData = {
   timeZone: string;
 };
 
-export const DEMO_LINE =
-  "<i>Portfolio demo: Aurora Studio is a fictional salon, no real appointment is made.</i>";
+export function demoLine(locale: Locale) {
+  return `<i>${getDictionary(locale).bot.demoLine}</i>`;
+}
 
-export function bookingLines(d: TelegramBookingData) {
-  const date = formatDate(zonedDate(new Date(d.startsAt), d.timeZone));
-  const time = `${formatTime(d.startsAt, d.timeZone)}–${formatTime(d.endsAt, d.timeZone)}`;
+export function bookingLines(d: TelegramBookingData, locale: Locale) {
+  const date = formatDate(zonedDate(new Date(d.startsAt), d.timeZone), { locale });
+  const time = `${formatTime(d.startsAt, d.timeZone, locale)}–${formatTime(d.endsAt, d.timeZone, locale)}`;
   return [
     `💇 ${esc(d.serviceName)}`,
     `👤 ${esc(d.staffName)}`,
     `📅 ${date}, ${time}`,
-    `💶 ${formatPrice(d.priceCents)}`,
+    `💶 ${formatPrice(d.priceCents, locale)}`,
   ].join("\n");
 }
 
-const headings = {
-  confirmed: "✅ <b>Booking confirmed</b>",
-  linked: "🔔 <b>Telegram notifications are on</b> for this booking",
-  reminder: "⏰ <b>See you tomorrow!</b>",
-  moved: "🔁 <b>Booking moved</b> — the new time:",
-  cancelled: "❌ <b>Booking cancelled</b>",
-} as const;
+export type BookingNotice = "confirmed" | "linked" | "reminder" | "moved" | "cancelled";
 
-export type BookingNotice = keyof typeof headings;
-
-export function bookingNotice(kind: BookingNotice, d: TelegramBookingData, manageUrl?: string) {
-  const parts = [headings[kind], bookingLines(d)];
+export function bookingNotice(
+  kind: BookingNotice,
+  d: TelegramBookingData,
+  locale: Locale,
+  manageUrl?: string,
+) {
+  const t = getDictionary(locale).bot;
+  const parts = [t.headings[kind], bookingLines(d, locale)];
   // Telegram only accepts public http(s) URLs on buttons; a localhost link goes into the text.
-  if (manageUrl && !isButtonUrl(manageUrl)) parts.push(`Change or cancel: ${esc(manageUrl)}`);
-  if (kind === "cancelled") parts.push("Book another time with /book.");
+  if (manageUrl && !isButtonUrl(manageUrl)) parts.push(t.changeOrCancel(esc(manageUrl)));
+  if (kind === "cancelled") parts.push(t.bookAgain);
   return parts.join("\n\n");
 }
 
@@ -55,16 +56,13 @@ export function isButtonUrl(url: string) {
   }
 }
 
-export function serviceButtonLabel(s: { name: string; durationMin: number; priceCents: number }) {
-  return `${s.name} · ${formatDuration(s.durationMin)} · ${formatPrice(s.priceCents)}`;
+export function serviceButtonLabel(
+  s: { name: string; durationMin: number; priceCents: number },
+  locale: Locale,
+) {
+  return `${s.name} · ${formatDuration(s.durationMin, locale)} · ${formatPrice(s.priceCents, locale)}`;
 }
 
-export const WELCOME = [
-  "👋 <b>Aurora Studio</b> — book a hair, nail or brow appointment right here.",
-  "",
-  "/book — make a booking",
-  "/mybookings — your upcoming bookings",
-  "/stop — stop the current booking",
-  "",
-  DEMO_LINE,
-].join("\n");
+export function welcome(locale: Locale) {
+  return `${getDictionary(locale).bot.welcome}\n\n${demoLine(locale)}`;
+}

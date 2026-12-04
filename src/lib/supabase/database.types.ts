@@ -20,6 +20,7 @@ export type Database = {
           customer_phone: string;
           ends_at: string;
           id: string;
+          locale: string;
           reminder_sent_at: string | null;
           reschedule_count: number;
           service_id: string;
@@ -41,6 +42,7 @@ export type Database = {
           customer_phone: string;
           ends_at: string;
           id?: string;
+          locale?: string;
           reminder_sent_at?: string | null;
           reschedule_count?: number;
           service_id: string;
@@ -61,6 +63,7 @@ export type Database = {
           customer_phone?: string;
           ends_at?: string;
           id?: string;
+          locale?: string;
           reminder_sent_at?: string | null;
           reschedule_count?: number;
           service_id?: string;
@@ -168,29 +171,35 @@ export type Database = {
         Row: {
           created_at: string;
           description: string | null;
+          description_uk: string | null;
           duration_min: number;
           id: string;
           is_active: boolean;
           name: string;
+          name_uk: string | null;
           price_cents: number;
         };
         ComputedFields: never;
         Insert: {
           created_at?: string;
           description?: string | null;
+          description_uk?: string | null;
           duration_min: number;
           id?: string;
           is_active?: boolean;
           name: string;
+          name_uk?: string | null;
           price_cents: number;
         };
         Update: {
           created_at?: string;
           description?: string | null;
+          description_uk?: string | null;
           duration_min?: number;
           id?: string;
           is_active?: boolean;
           name?: string;
+          name_uk?: string | null;
           price_cents?: number;
         };
         Relationships: [];
@@ -198,6 +207,7 @@ export type Database = {
       staff: {
         Row: {
           bio: string | null;
+          bio_uk: string | null;
           created_at: string;
           id: string;
           is_active: boolean;
@@ -207,6 +217,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           bio?: string | null;
+          bio_uk?: string | null;
           created_at?: string;
           id?: string;
           is_active?: boolean;
@@ -215,6 +226,7 @@ export type Database = {
         };
         Update: {
           bio?: string | null;
+          bio_uk?: string | null;
           created_at?: string;
           id?: string;
           is_active?: boolean;

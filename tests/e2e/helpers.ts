@@ -9,9 +9,13 @@ export function uniqueId() {
  * A browser context that looks like a separate visitor: its own cookies and its own client IP
  * (the app rate-limits by IP; locally there is no proxy, so x-forwarded-for comes from the client).
  */
-export async function newVisitor(browser: Browser) {
+export async function newVisitor(browser: Browser, options: { locale?: string } = {}) {
   const ip = `10.${rand()}.${rand()}.${rand()}`;
-  const context = await browser.newContext({ extraHTTPHeaders: { "x-forwarded-for": ip } });
+  const context = await browser.newContext({
+    extraHTTPHeaders: { "x-forwarded-for": ip },
+    // The browser language (Accept-Language) picks the site language on the first visit.
+    locale: options.locale ?? "en-GB",
+  });
   return context.newPage();
 }
 

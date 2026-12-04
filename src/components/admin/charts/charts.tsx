@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { getT } from "@/i18n/server";
 import { heatStep, niceTicks } from "@/lib/chart-scale";
 import { cn } from "@/lib/utils";
 
@@ -24,19 +25,22 @@ function tipProps(value: string, label: string) {
 const markFocus =
   "outline-none transition-[filter] hover:brightness-110 focus-visible:ring-3 focus-visible:ring-ring/50";
 
-export function ChartCard({
+export async function ChartCard({
+  id,
   title,
   description,
   children,
   table,
 }: {
+  /** Unique id for the heading (titles can be in any language, so not derived from them). */
+  id: string;
   title: string;
   description?: ReactNode;
   children: ReactNode;
   /** The same numbers as a table: always reachable without hovering. */
   table: ReactNode;
 }) {
-  const id = title.toLowerCase().replace(/\W+/g, "-");
+  const { t } = await getT();
   return (
     <section
       aria-labelledby={id}
@@ -51,7 +55,7 @@ export function ChartCard({
       {children}
       <details className="text-sm">
         <summary className="cursor-pointer text-muted-foreground underline-offset-4 hover:underline">
-          Show as table
+          {t.admin.analytics.showTable}
         </summary>
         <div className="mt-3 min-w-0 overflow-x-auto">{table}</div>
       </details>
@@ -93,7 +97,7 @@ export function DataTable({ head, rows }: { head: string[]; rows: (string | numb
 }
 
 /** KPI tile: label, value, change against the previous period (sign + arrow + word, not colour alone). */
-export function StatTile({
+export async function StatTile({
   label,
   value,
   change,
@@ -107,6 +111,8 @@ export function StatTile({
   upIsGood: boolean;
   comparedTo: string;
 }) {
+  const { t } = await getT();
+  const ta = t.admin.analytics;
   const flat = change === null || Math.abs(change) < 0.005;
   const good = !flat && change! > 0 === upIsGood;
   return (
@@ -122,10 +128,13 @@ export function StatTile({
         )}
       >
         {change === null
-          ? `No data for ${comparedTo}`
+          ? ta.noData(comparedTo)
           : flat
-            ? `No change vs ${comparedTo}`
-            : `${change > 0 ? "▲ +" : "▼ −"}${Math.round(Math.abs(change) * 100)}% vs ${comparedTo}`}
+            ? ta.noChange(comparedTo)
+            : ta.changeVs(
+                `${change > 0 ? "▲ +" : "▼ −"}${Math.round(Math.abs(change) * 100)}%`,
+                comparedTo,
+              )}
       </dd>
     </div>
   );
@@ -282,7 +291,7 @@ const heatClass = [
 ] as const;
 
 /** Weekday × hour grid, one hue light → dark, with a "fewer → more" key. */
-export function Heatmap({
+export async function Heatmap({
   rows,
   columns,
   max,
@@ -293,6 +302,7 @@ export function Heatmap({
   max: number;
   cell: (row: number, column: number) => { count: number; tipLabel: string; tipValue: string };
 }) {
+  const { t } = await getT();
   return (
     <div className="grid gap-3">
       <div className="min-w-0 overflow-x-auto">
@@ -328,11 +338,11 @@ export function Heatmap({
         </div>
       </div>
       <div className="flex items-center gap-1.5 text-xs text-muted-foreground" aria-hidden>
-        Fewer
+        {t.admin.analytics.fewer}
         {heatClass.map((c) => (
           <span key={c} className={cn("size-3.5 rounded-[3px]", c)} />
         ))}
-        More
+        {t.admin.analytics.more}
       </div>
     </div>
   );

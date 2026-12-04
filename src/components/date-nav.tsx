@@ -1,7 +1,8 @@
-import Link from "next/link";
+import Link from "@/components/locale-link";
 
 import { buttonVariants } from "@/components/ui/button";
 import { bookingRules } from "@/lib/booking-rules";
+import { getT } from "@/i18n/server";
 import { formatCalendarChip } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { addDays, parseIsoDate } from "@/lib/zoned-time";
@@ -13,7 +14,7 @@ import { DateStrip } from "./date-strip";
  * "Earlier dates" / "Later dates" links. Every chip is a plain link (`href(date)`), so the page
  * works without JavaScript and every step has a shareable URL.
  */
-export function DateNav({
+export async function DateNav({
   today,
   lastDay,
   date,
@@ -25,6 +26,7 @@ export function DateNav({
   date: string;
   href: (date: string) => string;
 }) {
+  const { locale, t } = await getT();
   const page = Math.floor(daysBetween(today, date) / bookingRules.calendarDays);
   const firstShown = addDays(today, page * bookingRules.calendarDays);
   const days = Array.from({ length: bookingRules.calendarDays }, (_, i) =>
@@ -32,14 +34,14 @@ export function DateNav({
   ).filter((d) => d <= lastDay);
 
   return (
-    <nav aria-label="Choose a date" className="grid gap-2">
+    <nav aria-label={t.common.chooseDate} className="grid gap-2">
       <div className="flex items-center justify-between text-sm">
         {page > 0 ? (
           <Link
             href={href(addDays(firstShown, -bookingRules.calendarDays))}
             className={buttonVariants({ variant: "ghost", size: "sm" })}
           >
-            ← Earlier dates
+            {t.common.earlierDates}
           </Link>
         ) : (
           <span />
@@ -49,7 +51,7 @@ export function DateNav({
             href={href(addDays(firstShown, bookingRules.calendarDays))}
             className={buttonVariants({ variant: "ghost", size: "sm" })}
           >
-            Later dates →
+            {t.common.laterDates}
           </Link>
         )}
       </div>
@@ -64,8 +66,8 @@ export function DateNav({
                 "h-auto min-w-16 flex-col gap-0 px-3 py-2",
               )}
             >
-              <span className="text-xs font-normal">{formatCalendarChip(d).weekday}</span>
-              <span>{formatCalendarChip(d).day}</span>
+              <span className="text-xs font-normal">{formatCalendarChip(d, locale).weekday}</span>
+              <span>{formatCalendarChip(d, locale).day}</span>
             </Link>
           </li>
         ))}

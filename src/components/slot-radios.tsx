@@ -3,8 +3,8 @@ export type SlotOption = {
   start: string;
   /** Local time label, e.g. "09:30". */
   label: string;
-  /** For "any specialist": who is free at this time (shown as a hint). */
-  staffNames: string[];
+  /** For "any specialist": who is free at this time, e.g. "Free: Olivia Hart" (shown as a hint). */
+  hint?: string;
 };
 
 /** Free times as a radio group (name="startsAt"), styled as buttons. */
@@ -36,7 +36,7 @@ export function SlotRadios({
             />
             <span
               className="flex h-10 cursor-pointer items-center justify-center rounded-lg border text-sm font-medium tabular-nums transition-colors peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50 hover:bg-muted peer-checked:hover:bg-primary/90"
-              title={slot.staffNames.length ? `Free: ${slot.staffNames.join(", ")}` : undefined}
+              title={slot.hint}
             >
               {slot.label}
             </span>

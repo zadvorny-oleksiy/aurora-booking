@@ -1,12 +1,6 @@
+import { getT } from "@/i18n/server";
 import type { Enums } from "@/lib/supabase/database.types";
 import { cn } from "@/lib/utils";
-
-export const bookingStatusLabels: Record<Enums<"booking_status">, string> = {
-  confirmed: "Confirmed",
-  completed: "Completed",
-  cancelled: "Cancelled",
-  no_show: "No-show",
-};
 
 const styles: Record<Enums<"booking_status">, string> = {
   confirmed: "border-primary/30 bg-primary/5",
@@ -15,10 +9,11 @@ const styles: Record<Enums<"booking_status">, string> = {
   no_show: "border-destructive/30 bg-destructive/10 text-destructive",
 };
 
-export function StatusBadge({ status }: { status: Enums<"booking_status"> }) {
+export async function StatusBadge({ status }: { status: Enums<"booking_status"> }) {
+  const { t } = await getT();
   return (
     <span className={cn("rounded-full border px-2 py-0.5 text-xs font-medium", styles[status])}>
-      {bookingStatusLabels[status]}
+      {t.status[status]}
     </span>
   );
 }

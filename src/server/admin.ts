@@ -1,8 +1,8 @@
 import "server-only";
 
-import { redirect } from "next/navigation";
 import { cache } from "react";
 
+import { getRequestT, redirectTo } from "@/i18n/server";
 import type { Enums } from "@/lib/supabase/database.types";
 import { createClient } from "@/server/supabase";
 
@@ -23,7 +23,7 @@ export type AdminContext = {
 export const getAdminContext = cache(async (): Promise<AdminContext | null> => {
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getClaims();
-  if (!auth) redirect("/login?next=/admin");
+  if (!auth) return redirectTo("/login?next=/admin");
 
   const { data: profile } = await supabase
     .from("profiles")
@@ -43,11 +43,9 @@ export const getAdminContext = cache(async (): Promise<AdminContext | null> => {
 /** For pages: the admin context. Customers never reach page content (the layout stops them). */
 export async function requireAdminArea() {
   const context = await getAdminContext();
-  if (!context) redirect("/admin");
+  if (!context) return redirectTo("/admin");
   return context;
 }
-
-export const READ_ONLY_MESSAGE = "The demo admin account is read-only. Changes are not saved.";
 
 /**
  * For server actions that change data: the context of a real admin, or an error message.
@@ -57,7 +55,8 @@ export async function requireAdminWriter(): Promise<
   { ok: true; context: AdminContext } | { ok: false; error: string }
 > {
   const context = await getAdminContext();
-  if (!context) return { ok: false, error: "You do not have access to the admin area." };
-  if (!context.canWrite) return { ok: false, error: READ_ONLY_MESSAGE };
+  const { t } = await getRequestT();
+  if (!context) return { ok: false, error: t.admin.noAccessShort };
+  if (!context.canWrite) return { ok: false, error: t.admin.readOnly };
   return { ok: true, context };
 }

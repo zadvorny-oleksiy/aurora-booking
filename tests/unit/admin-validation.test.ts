@@ -3,12 +3,26 @@ import { describe, expect, it } from "vitest";
 import { serviceSchema, workingHoursSchema } from "@/lib/validation/admin";
 
 describe("serviceSchema", () => {
-  const base = { name: "Cut", description: "", durationMin: "45", isActive: true };
+  const base = {
+    name: "Cut",
+    nameUk: "",
+    description: "",
+    descriptionUk: "",
+    durationMin: "45",
+    isActive: true,
+  };
 
   it("converts a price in euros to cents", () => {
     expect(serviceSchema.parse({ ...base, price: "45" }).price).toBe(4500);
     expect(serviceSchema.parse({ ...base, price: "18,50" }).price).toBe(1850);
     expect(serviceSchema.parse({ ...base, price: "0.1" }).price).toBe(10);
+  });
+
+  it("stores an empty Ukrainian translation as null (the English text is shown)", () => {
+    const parsed = serviceSchema.parse({ ...base, price: "45", nameUk: "  ", descriptionUk: "" });
+    expect(parsed.nameUk).toBeNull();
+    expect(parsed.descriptionUk).toBeNull();
+    expect(serviceSchema.parse({ ...base, price: "45", nameUk: "Стрижка" }).nameUk).toBe("Стрижка");
   });
 
   it("rejects bad prices and durations", () => {
