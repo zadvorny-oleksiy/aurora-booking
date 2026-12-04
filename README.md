@@ -3,8 +3,9 @@
 > **Portfolio demo.** Aurora Studio is a fictional salon. No real appointments are made, and no real money moves.
 
 Online booking for small service businesses (salons, barbers, studios). Customers pick a service, a specialist and a
-free time in three steps and get an email with a one-click cancellation link. The owner manages the calendar, services,
-staff and working hours in an admin panel.
+free time in three steps, on the website or in a Telegram bot, in English or Ukrainian. They get a confirmation, a
+reminder the day before, and a link to move or cancel the booking. The owner manages the calendar, services, staff and
+working hours, and sees revenue and busy times in an analytics page.
 
 **Live demo:** [aurora-booking-liart.vercel.app](https://aurora-booking-liart.vercel.app) · **Admin panel:** on the sign-in page, press **“Explore the admin panel
 (demo)”**. You get a read-only account; the database rejects every change it tries.
@@ -21,7 +22,12 @@ staff and working hours in an admin panel.
 - Three-step booking (service → specialist or “any available” → date and time) with shareable URLs at every step.
 - Only times that are really free: working hours, breaks, days off, time off, existing bookings and a minimum notice are
   all taken into account.
-- Confirmation email with a single-use cancellation link; an account page with upcoming and past bookings.
+- Confirmation email with a link to **reschedule or cancel**; a **reminder** email the day before.
+- **Telegram bot:** book in the chat, see upcoming bookings, and get confirmations and reminders there (website bookings
+  can be connected with one button).
+- **Two languages:** English and Ukrainian. The browser's language is used on the first visit, the choice is remembered,
+  and emails and bot messages about a booking come in the language it was made in.
+- An account page with upcoming and past bookings, where they can be moved or cancelled.
 - Pay at the salon or online (mock payment provider, see [Payments](#payments)).
 - Works on a phone; labelled fields, keyboard navigation, visible focus.
 
@@ -29,7 +35,10 @@ staff and working hours in an admin panel.
 
 - Dashboard (today, this week, cancellations) and a day/week calendar filtered by specialist.
 - Booking details with contacts and status (confirmed, completed, cancelled, no-show); manual bookings for phone calls.
-- Services, staff, who does what, weekly hours with breaks, time off.
+- **Analytics:** revenue, bookings, cancellation and no-show rates against the previous period; revenue per day or
+  week, popular services, specialist utilisation and a weekday × hour heatmap. Every chart has a table view.
+- Services, staff, who does what, weekly hours with breaks, time off; Ukrainian names and descriptions are optional
+  fields next to the English ones.
 - A read-only demo admin role, and demo data that resets every night.
 
 | Admin calendar (week)                                                     | Paying on a phone                                                       | Confirmation                                                              |
@@ -101,27 +110,57 @@ zone is never used.
 These rules are tested the way an attacker would try them: straight against the Supabase API with the public key
 ([tests/e2e/security.spec.ts](tests/e2e/security.spec.ts)).
 
-### 5. Cancellation links
+### 5. Manage links (reschedule or cancel)
 
 - 32 random bytes; only the SHA-256 hash is stored, so a database copy holds no working links.
-- **Single use:** one atomic `UPDATE` checks the token, the status and the expiry, and clears the token.
-- Valid until the appointment starts.
-- **Opening the link cancels nothing.** Email security scanners open every link in a message, so cancelling needs a
-  button press (POST).
+- **Newest link wins:** every email that carries a link (confirmation, reminder, "booking moved") issues a new token, and
+  older links stop working. Cancelling clears the token.
+- **Atomic changes:** cancelling and moving are each one `UPDATE` that re-checks the token, the status, the expiry and
+  (for a move) the old start time, so a double click or two open tabs cannot apply a change twice.
+- A move keeps the specialist, recalculates free times on the server (ignoring the booking's own time) and is limited to
+  three times online; the exclusion constraint still guards against a time taken a moment ago.
+- **Opening the link changes nothing.** Email security scanners open every link in a message, so moving or cancelling
+  needs a button press (POST).
 - The page sends `Referrer-Policy: no-referrer` and is not indexed.
 
 ### 6. A demo that cannot be broken
 
 The demo admin is a role (`demo_admin`) that RLS allows to read and nothing else, so the safety does not depend on
 hidden buttons. A `pg_cron` job runs `private.reset_demo_data()` every night at 03:00 UTC. It restores the catalogue and
-the schedule, removes visitors' bookings and creates about 50 sample bookings around today, so the admin panel is never
-empty.
+the schedule, removes visitors' bookings and creates sample bookings from eight weeks ago to two weeks ahead, so the
+calendar and the analytics page are never empty.
 
 ### 7. Email without slowing down the booking
 
 The confirmation is sent with `after()`, once the response has gone out. The customer does not wait for the email
 provider, and a failed email is logged instead of undoing the booking. Locally, emails go to Mailpit; without any
 provider, they are printed to the console.
+
+### 8. Reminders
+
+A [Vercel Cron](vercel.json) job calls `/api/cron/reminders` once a day (the route checks `CRON_SECRET`). It finds the
+confirmed bookings of tomorrow in salon time (23- and 25-hour days around DST included) and **claims** each one with an
+`UPDATE … WHERE reminder_sent_at IS NULL` before sending, so a retried or overlapping run never sends twice. Moving a
+booking clears the mark, so the new day gets its own reminder.
+
+### 9. Telegram bot
+
+A webhook route, protected by Telegram's secret header. Each step of the conversation is stored in a table (serverless
+functions keep no memory) and validated with Zod when read back; buttons carry short, versioned codes (Telegram allows 64
+bytes). The booking itself goes through the same `createBooking()` as the website: rate limits, server-side slot check,
+exclusion constraint. "Confirm" pressed twice books once, because the session is taken with an atomic `DELETE …
+RETURNING`. A shared phone contact is accepted only if it is the sender's own. Website bookings are linked to a chat with
+a one-time code in a `t.me/<bot>?start=<code>` link (only its hash is stored).
+
+### 10. Two languages
+
+Every page lives under `/en/…` or `/uk/…` (`app/[lang]`, read with `next/root-params`). The proxy sends a path without a
+language (an old link, a typed URL) to the remembered language, else the browser's; server actions read the same choice
+from a cookie the proxy keeps in step with the page. Texts live in two typed dictionaries ([src/i18n](src/i18n)): the
+Ukrainian one must have exactly the English keys, and a unit test checks it. Zod schemas return message keys that the
+server translates, and client components receive ready-made strings, so no dictionary is shipped to the browser. Each
+booking stores its language, so the reminder a week later is still in the customer's language; the bot uses the
+language of the user's Telegram app.
 
 ## Payments
 
@@ -165,6 +204,11 @@ npm run db:push                 # apply migrations + seed to the cloud project
 npm run dev                     # http://localhost:3000
 ```
 
+**Reminders** need `CRON_SECRET` (any 16+ random characters) in the hosting environment. **Telegram** is optional: create
+a bot with [@BotFather](https://t.me/BotFather), set `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` and
+`TELEGRAM_WEBHOOK_SECRET`, deploy, then run `npm run telegram:setup -- https://your-site` once to register the webhook
+and the bot's commands (in English and Ukrainian).
+
 Without `RESEND_API_KEY`, emails go to Mailpit (if `MAILPIT_URL` is set) or to the server console. To make yourself an
 admin, run in the Supabase SQL editor:
 
@@ -188,10 +232,12 @@ with a throwaway stack and random passwords. `node scripts/readme-screenshots.mj
 ## Project structure
 
 ```
-src/app/            routes, layouts and server actions (book, cancel, account, admin, pay)
-src/server/         server-only code: bookings, availability, email, payments, Supabase clients
-src/lib/            pure helpers shared by client and server (slots, time zones, formatting, Zod schemas)
+src/app/[lang]/     pages in both languages: book, manage, account, admin (incl. analytics), pay
+src/app/api/        cron (reminders) and the Telegram webhook
+src/i18n/           languages: config, English and Ukrainian dictionaries, server helpers
+src/server/         server-only code: bookings, availability, reminders, Telegram bot, email, payments, Supabase
+src/lib/            pure helpers shared by client and server (slots, time zones, analytics, formatting, Zod schemas)
 supabase/migrations schema, RLS policies, constraints, functions, demo reset
 tests/unit          Vitest
-tests/e2e           Playwright (booking, cancellation, account, admin, payments, security)
+tests/e2e           Playwright (booking, rescheduling, reminders, Telegram, languages, admin, analytics, security…)
 ```
