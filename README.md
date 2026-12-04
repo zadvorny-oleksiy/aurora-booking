@@ -9,6 +9,8 @@ working hours, and sees revenue and busy times in an analytics page.
 
 **Live demo:** [aurora-booking-liart.vercel.app](https://aurora-booking-liart.vercel.app) · **Admin panel:** on the sign-in page, press **“Explore the admin panel
 (demo)”**. You get a read-only account; the database rejects every change it tries.
+**Demo video (1 min, phone):** [docs/demo.mp4](docs/demo.mp4): booking with the demo payment, the Ukrainian version,
+the read-only admin panel and analytics.
 
 <p>
   <img src="docs/screenshots/booking.png" alt="Booking: date, free times, details and payment choice" width="62%">
@@ -227,7 +229,8 @@ npm run test:e2e                # Playwright, against an app on :3001 using the 
 
 End-to-end tests run only against the local stack: the global setup refuses any other database. It resets the demo
 data and creates the test admin users. [CI](.github/workflows/ci.yml) runs the same suite on every push and pull request,
-with a throwaway stack and random passwords. `node scripts/readme-screenshots.mjs` regenerates the screenshots above.
+with a throwaway stack and random passwords. `node scripts/readme-screenshots.mjs` regenerates the screenshots above, and
+`node scripts/demo-video.mjs` records the demo video against the live site (needs ffmpeg for the .mp4).
 
 ## Project structure
 
