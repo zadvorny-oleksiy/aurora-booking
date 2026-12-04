@@ -164,6 +164,14 @@ server translates, and client components receive ready-made strings, so no dicti
 booking stores its language, so the reminder a week later is still in the customer's language; the bot uses the
 language of the user's Telegram app.
 
+### 11. REST API for the mobile app
+
+`/api/v1` serves the [Aurora Mobile](https://github.com/zadvorny-oleksiy/aurora-mobile) app: catalogue, free times,
+booking, and the customer's own bookings (reschedule, cancel). The app signs in with Supabase Auth and sends the access
+token as a Bearer header; the API then queries the database as that user, so the same RLS policies protect it. One error
+format, Zod validation, no caching. It reuses the website's server code, so the booking rules live in one place. See
+[docs/api.md](docs/api.md).
+
 ## Payments
 
 Booking never depends on payment: the time is reserved first. Customers choose **Pay at the salon** (default) or **Pay
