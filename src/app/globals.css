@@ -81,6 +81,20 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+
+  /* Charts (admin analytics). Validated with the dataviz palette checker: the series blue clears
+     3:1 on the surface; the heat ramp is one hue, monotone, with visible steps. */
+  --viz-series: #257de0;
+  --viz-track: #cce3fd;
+  --viz-grid: #e7e7e7;
+  --viz-axis: #c2c2c2;
+  --viz-empty: #f3f3f3;
+  --viz-heat-1: #84b9f3;
+  --viz-heat-2: #519ced;
+  --viz-heat-3: #257de0;
+  --viz-heat-4: #1b64be;
+  --viz-heat-5: #0f4a96;
+  --viz-up-good: #006c10;
 }
 
 .dark {
@@ -115,6 +129,19 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
+
+  /* Dark steps chosen separately (not inverted), validated against a dark surface. */
+  --viz-series: #338ced;
+  --viz-track: #0e3d7e;
+  --viz-grid: #303030;
+  --viz-axis: #474747;
+  --viz-empty: #262626;
+  --viz-heat-1: #1757ac;
+  --viz-heat-2: #2370cd;
+  --viz-heat-3: #338ced;
+  --viz-heat-4: #6aabf1;
+  --viz-heat-5: #b6d5f8;
+  --viz-up-good: #53c556;
 }
 
 @layer base {

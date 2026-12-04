@@ -48,3 +48,20 @@ export function formatCalendarChip(date: string) {
     }).format(at),
   };
 }
+
+/** Whole euros for chart axes and tiles: 4500 → "€45", 1234500 → "€12,345". */
+export function formatPriceWhole(cents: number) {
+  return new Intl.NumberFormat("en-IE", {
+    style: "currency",
+    currency: bookingRules.currency,
+    maximumFractionDigits: 0,
+  }).format(Math.round(cents / 100));
+}
+
+/** 0.123 → "12%"; values under 10% keep one decimal: 0.045 → "4.5%". */
+export function formatPercent(ratio: number) {
+  return new Intl.NumberFormat("en-GB", {
+    style: "percent",
+    maximumFractionDigits: ratio > 0 && ratio < 0.1 ? 1 : 0,
+  }).format(ratio);
+}
