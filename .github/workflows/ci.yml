@@ -51,7 +51,9 @@ jobs:
           admin_password="$(openssl rand -hex 16)"
           demo_password="$(openssl rand -hex 16)"
           cron_secret="$(openssl rand -hex 24)"
+          telegram_secret="$(openssl rand -hex 24)"
           echo "::add-mask::$cron_secret"
+          echo "::add-mask::$telegram_secret"
           echo "::add-mask::$admin_password"
           echo "::add-mask::$demo_password"
           {
@@ -65,6 +67,11 @@ jobs:
             echo "DEMO_ADMIN_EMAIL=demo-admin@aurora.test"
             echo "DEMO_ADMIN_PASSWORD=$demo_password"
             echo "CRON_SECRET=$cron_secret"
+            # The bot talks to a fake Telegram API that the e2e test starts on this port.
+            echo "TELEGRAM_BOT_TOKEN=123456:e2e-test-token"
+            echo "TELEGRAM_BOT_USERNAME=AuroraE2EBot"
+            echo "TELEGRAM_WEBHOOK_SECRET=$telegram_secret"
+            echo "TELEGRAM_API_URL=http://127.0.0.1:54399"
             echo "E2E_ADMIN_EMAIL=e2e-admin@aurora.test"
             echo "E2E_ADMIN_PASSWORD=$admin_password"
             echo "E2E_SUPABASE_URL=$API_URL"

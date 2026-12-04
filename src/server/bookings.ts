@@ -17,6 +17,7 @@ import { getAvailability } from "@/server/availability";
 import { createCancelToken, hashCancelToken } from "@/server/cancel-tokens";
 import { sendEmail } from "@/server/email";
 import { createAdminClient } from "@/server/supabase-admin";
+import { notifyTelegram } from "@/server/telegram/notify";
 
 export type CreateBookingResult =
   | { ok: true; bookingId: string; cancelToken: string }
@@ -42,7 +43,13 @@ function rateLimitKey(kind: string, value: string) {
  */
 export async function createBooking(
   input: CreateBookingInput,
-  context: { clientIp: string; customerId: string | null },
+  context: {
+    /** Rate-limit bucket: the client IP, or e.g. "telegram:<chat id>" for the bot. */
+    clientIp: string;
+    customerId: string | null;
+    /** Bookings made in the Telegram bot get notifications in that chat. */
+    telegramChatId?: number;
+  },
   now = new Date(),
 ): Promise<CreateBookingResult> {
   const admin = createAdminClient();
@@ -90,6 +97,7 @@ export async function createBooking(
         ends_at: slot.end,
         cancel_token_hash: cancel.hash,
         cancel_token_expires_at: slot.start,
+        telegram_chat_id: context.telegramChatId ?? null,
       })
       .select("id")
       .single();
@@ -114,10 +122,12 @@ export type BookingSummary = {
   payment: PaymentState;
   /** How many times the customer has moved this booking. */
   rescheduleCount: number;
+  /** Notifications also go to a Telegram chat. */
+  telegramLinked: boolean;
 };
 
 const summarySelect =
-  "id, service_id, staff_id, status, starts_at, ends_at, reschedule_count, services(name, price_cents), staff(name), payments(status)";
+  "id, service_id, staff_id, status, starts_at, ends_at, reschedule_count, telegram_chat_id, services(name, price_cents), staff(name), payments(status)";
 
 /**
  * Non-personal details of a booking for the confirmation page (no name, email or phone).
@@ -136,11 +146,13 @@ export async function getBookingSummary(bookingId: string): Promise<BookingSumma
 }
 
 export const emailSelect =
-  "id, service_id, staff_id, reschedule_count, status, customer_name, customer_email, starts_at, ends_at, services(name, price_cents), staff(name), payments(status)";
+  "id, service_id, staff_id, reschedule_count, status, customer_name, customer_email, telegram_chat_id, starts_at, ends_at, services(name, price_cents), staff(name), payments(status)";
 
 export type EmailRow = {
+  id: string;
   customer_name: string;
   customer_email: string;
+  telegram_chat_id: number | null;
   starts_at: string;
   ends_at: string;
   services: { name: string; price_cents: number };
@@ -177,8 +189,12 @@ export async function sendBookingConfirmation(bookingId: string, cancelToken: st
   await sendEmail(data.customer_email, bookingConfirmationEmail(emailData(data, cancelToken)));
 }
 
+/** Email + Telegram (if linked). The Telegram part never throws. */
 async function sendCancellationEmail(row: EmailRow) {
-  await sendEmail(row.customer_email, bookingCancelledEmail(emailData(row)));
+  await Promise.all([
+    sendEmail(row.customer_email, bookingCancelledEmail(emailData(row))),
+    notifyTelegram(row, "cancelled"),
+  ]);
 }
 
 export type CancelLinkState =
@@ -192,6 +208,7 @@ function toSummary(row: {
   service_id: string;
   staff_id: string;
   reschedule_count: number;
+  telegram_chat_id: number | null;
   status: string;
   starts_at: string;
   ends_at: string;
@@ -204,6 +221,7 @@ function toSummary(row: {
     serviceId: row.service_id,
     staffId: row.staff_id,
     rescheduleCount: row.reschedule_count,
+    telegramLinked: row.telegram_chat_id !== null,
     status: row.status,
     startsAt: row.starts_at,
     endsAt: row.ends_at,
@@ -387,7 +405,7 @@ export async function rescheduleBooking(
   };
 }
 
-/** Emails the new time and the new manage link after a move. */
+/** Emails (and, if linked, sends to Telegram) the new time and the new manage link after a move. */
 export async function sendRescheduledEmail(
   bookingId: string,
   manageToken: string,
@@ -399,8 +417,11 @@ export async function sendRescheduledEmail(
     .eq("id", bookingId)
     .single();
   if (error) throw error;
-  await sendEmail(
-    data.customer_email,
-    bookingRescheduledEmail(emailData(data, manageToken), previousStartsAt),
-  );
+  await Promise.all([
+    sendEmail(
+      data.customer_email,
+      bookingRescheduledEmail(emailData(data, manageToken), previousStartsAt),
+    ),
+    notifyTelegram(data, "moved", manageToken),
+  ]);
 }

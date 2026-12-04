@@ -3,9 +3,11 @@ import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { formatDuration, formatPrice } from "@/lib/format";
 import { getServices } from "@/server/catalog";
+import { telegramConfig } from "@/server/telegram/api";
 
 export default async function Home() {
   const services = await getServices();
+  const telegram = telegramConfig();
 
   return (
     <main className="mx-auto grid w-full max-w-3xl flex-1 content-start gap-12 px-4 py-12 sm:px-6 sm:py-16">
@@ -18,10 +20,18 @@ export default async function Home() {
           A fictional hair, nail and brow salon. Pick a service, a specialist and a free time — the
           booking takes under a minute.
         </p>
-        <div>
+        <div className="flex flex-wrap gap-3">
           <Link href="/book" className={buttonVariants({ size: "lg", className: "h-11 px-6" })}>
             Book now
           </Link>
+          {telegram && (
+            <a
+              href={`https://t.me/${telegram.username}`}
+              className={buttonVariants({ variant: "outline", size: "lg", className: "h-11 px-6" })}
+            >
+              Book in Telegram
+            </a>
+          )}
         </div>
       </section>
 

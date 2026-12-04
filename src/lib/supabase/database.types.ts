@@ -26,6 +26,8 @@ export type Database = {
           staff_id: string;
           starts_at: string;
           status: Database["public"]["Enums"]["booking_status"];
+          telegram_chat_id: number | null;
+          telegram_link_hash: string | null;
         };
         ComputedFields: never;
         Insert: {
@@ -45,6 +47,8 @@ export type Database = {
           staff_id: string;
           starts_at: string;
           status?: Database["public"]["Enums"]["booking_status"];
+          telegram_chat_id?: number | null;
+          telegram_link_hash?: string | null;
         };
         Update: {
           cancel_token_expires_at?: string | null;
@@ -63,6 +67,8 @@ export type Database = {
           staff_id?: string;
           starts_at?: string;
           status?: Database["public"]["Enums"]["booking_status"];
+          telegram_chat_id?: number | null;
+          telegram_link_hash?: string | null;
         };
         Relationships: [
           {
@@ -247,6 +253,25 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
+      };
+      telegram_sessions: {
+        Row: {
+          chat_id: number;
+          state: NonNullable<Json>;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          chat_id: number;
+          state?: NonNullable<Json>;
+          updated_at?: string;
+        };
+        Update: {
+          chat_id?: number;
+          state?: NonNullable<Json>;
+          updated_at?: string;
+        };
+        Relationships: [];
       };
       time_off: {
         Row: {

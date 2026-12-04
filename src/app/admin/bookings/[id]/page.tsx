@@ -24,7 +24,7 @@ export default async function AdminBookingPage({ params }: PageProps<"/admin/boo
   const { data: booking, error } = await context.supabase
     .from("bookings")
     .select(
-      "id, status, starts_at, ends_at, created_at, cancelled_at, customer_name, customer_email, customer_phone, customer_id, reminder_sent_at, reschedule_count, services(name, price_cents), staff(name), payments(status, provider)",
+      "id, status, starts_at, ends_at, created_at, cancelled_at, customer_name, customer_email, customer_phone, customer_id, reminder_sent_at, reschedule_count, telegram_chat_id, services(name, price_cents), staff(name), payments(status, provider)",
     )
     .eq("id", id.data)
     .maybeSingle();
@@ -60,6 +60,7 @@ export default async function AdminBookingPage({ params }: PageProps<"/admin/boo
       </a>,
     ],
     ["Account", booking.customer_id ? "Registered customer" : "Guest"],
+    ["Telegram", booking.telegram_chat_id ? "Notifications on" : "Not connected"],
     [
       "Booked",
       `${formatDate(zonedDate(new Date(booking.created_at), timeZone))}, ${formatTime(booking.created_at, timeZone)}`,

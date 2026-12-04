@@ -8,6 +8,7 @@ import { BookingDetails } from "@/components/booking-details";
 import { buttonVariants } from "@/components/ui/button";
 import { getSalonTimeZone } from "@/lib/env";
 import { getBookingSummary } from "@/server/bookings";
+import { telegramConfig } from "@/server/telegram/api";
 
 export const metadata: Metadata = { title: "Booking confirmed", robots: { index: false } };
 
@@ -54,6 +55,28 @@ async function Confirmation({
         )}
       </div>
       <BookingDetails booking={booking} timeZone={timeZone} />
+      {!cancelled && telegramConfig() && (
+        <div className="grid gap-2 rounded-lg border p-4">
+          {booking.telegramLinked ? (
+            <p className="text-sm">🔔 Telegram notifications are on for this booking.</p>
+          ) : (
+            <>
+              <p className="text-sm text-muted-foreground">
+                Want the reminder in Telegram too? Open our bot and press Start.
+              </p>
+              <div>
+                {/* A plain link: the route redirects to t.me with a one-time code. */}
+                <a
+                  href={`/book/confirmed/${booking.id}/telegram`}
+                  className={buttonVariants({ variant: "outline" })}
+                >
+                  Get reminders in Telegram
+                </a>
+              </div>
+            </>
+          )}
+        </div>
+      )}
       <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
         Portfolio demo: Aurora Studio is a fictional salon, so no real appointment has been made.
       </p>

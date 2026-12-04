@@ -20,18 +20,18 @@ export default defineConfig({
     // Database security checks and the reminder job talk to the API directly; no browser needed.
     {
       name: "api",
-      testMatch: /(security|reminders)\.spec\.ts/,
+      testMatch: /(security|reminders|telegram)\.spec\.ts/,
       use: { baseURL: process.env.E2E_BASE_URL ?? "http://localhost:3001" },
     },
     {
       name: "desktop",
       use: { ...devices["Desktop Chrome"] },
-      testIgnore: /(security|reminders)\.spec\.ts/,
+      testIgnore: /(security|reminders|telegram)\.spec\.ts/,
     },
     {
       name: "mobile",
       use: { ...devices["Pixel 7"] },
-      testIgnore: /(security|reminders)\.spec\.ts/,
+      testIgnore: /(security|reminders|telegram)\.spec\.ts/,
     },
   ],
 });
