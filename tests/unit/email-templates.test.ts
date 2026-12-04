@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { bookingCancelledEmail, bookingConfirmationEmail } from "@/lib/email-templates";
+import {
+  bookingCancelledEmail,
+  bookingConfirmationEmail,
+  bookingReminderEmail,
+} from "@/lib/email-templates";
 
 const data = {
   customerName: "Anna",
@@ -29,6 +33,16 @@ describe("bookingConfirmationEmail", () => {
     const email = bookingConfirmationEmail({ ...data, customerName: '<img src=x onerror="x">' });
     expect(email.html).not.toContain("<img");
     expect(email.html).toContain("&lt;img src=x onerror=&quot;x&quot;&gt;");
+  });
+});
+
+describe("bookingReminderEmail", () => {
+  it("names the local time and carries the new cancel link", () => {
+    const email = bookingReminderEmail(data);
+    expect(email.subject).toBe("Reminder: Women's haircut tomorrow at 09:00");
+    expect(email.text).toContain("Date: Mon, 7 Dec 2026");
+    expect(email.text).toContain("https://aurora.example/cancel/abc");
+    expect(email.text).toContain("replaces the one in your confirmation email");
   });
 });
 

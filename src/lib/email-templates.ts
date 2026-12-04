@@ -81,6 +81,23 @@ export function bookingConfirmationEmail(d: BookingEmailData): EmailContent {
   };
 }
 
+/** Sent the day before the appointment. Its cancel link replaces the one from the confirmation. */
+export function bookingReminderEmail(d: BookingEmailData): EmailContent {
+  const intro = `Hi ${d.customerName}, this is a reminder of your appointment tomorrow.`;
+  const cancelHtml = d.cancelUrl
+    ? `<p>Can't make it? <a href="${escapeHtml(d.cancelUrl)}">Cancel your booking</a> so someone else can take the time. This link replaces the one in your confirmation email.</p>`
+    : "";
+  const cancelText = d.cancelUrl
+    ? `\n\nCan't make it? Cancel your booking so someone else can take the time: ${d.cancelUrl}\nThis link replaces the one in your confirmation email.`
+    : "";
+
+  return {
+    subject: `Reminder: ${d.serviceName} tomorrow at ${formatTime(d.startsAt, d.timeZone)}`,
+    html: layout("See you tomorrow", intro, d, cancelHtml),
+    text: `${intro}\n\n${textDetails(d)}${cancelText}\n\n${DEMO_NOTE}`,
+  };
+}
+
 export function bookingCancelledEmail(d: BookingEmailData): EmailContent {
   const intro = `Hi ${d.customerName}, your appointment has been cancelled.`;
   const againHtml = `<p><a href="${escapeHtml(d.siteUrl)}/book">Book another time</a></p>`;

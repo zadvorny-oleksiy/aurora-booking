@@ -2,6 +2,7 @@ import "server-only";
 
 import { Resend } from "resend";
 
+import { isReservedAddress } from "@/lib/email-address";
 import type { EmailContent } from "@/lib/email-templates";
 
 /**
@@ -16,6 +17,12 @@ export async function sendEmail(to: string, content: EmailContent) {
   const mailpitUrl = process.env.MAILPIT_URL;
 
   if (resendKey) {
+    if (isReservedAddress(to)) {
+      // Demo bookings and test visitors use addresses that can never receive mail (RFC 2606).
+      // Sending to them only produces bounces, which hurt the sender's reputation.
+      console.info("[email] skipped reserved address:", content.subject);
+      return;
+    }
     const { error } = await new Resend(resendKey).emails.send({ from, to, ...content });
     if (error) throw new Error(`Resend: ${error.name}: ${error.message}`);
     return;

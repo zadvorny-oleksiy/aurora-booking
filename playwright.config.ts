@@ -17,13 +17,21 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   projects: [
-    // Database security checks talk to the API directly; no browser needed.
+    // Database security checks and the reminder job talk to the API directly; no browser needed.
     {
-      name: "security",
-      testMatch: "security.spec.ts",
+      name: "api",
+      testMatch: /(security|reminders)\.spec\.ts/,
       use: { baseURL: process.env.E2E_BASE_URL ?? "http://localhost:3001" },
     },
-    { name: "desktop", use: { ...devices["Desktop Chrome"] }, testIgnore: "security.spec.ts" },
-    { name: "mobile", use: { ...devices["Pixel 7"] }, testIgnore: "security.spec.ts" },
+    {
+      name: "desktop",
+      use: { ...devices["Desktop Chrome"] },
+      testIgnore: /(security|reminders)\.spec\.ts/,
+    },
+    {
+      name: "mobile",
+      use: { ...devices["Pixel 7"] },
+      testIgnore: /(security|reminders)\.spec\.ts/,
+    },
   ],
 });

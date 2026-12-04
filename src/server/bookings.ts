@@ -129,10 +129,10 @@ export async function getBookingSummary(bookingId: string): Promise<BookingSumma
   return toSummary(data);
 }
 
-const emailSelect =
+export const emailSelect =
   "id, status, customer_name, customer_email, starts_at, ends_at, services(name, price_cents), staff(name), payments(status)";
 
-type EmailRow = {
+export type EmailRow = {
   customer_name: string;
   customer_email: string;
   starts_at: string;
@@ -141,7 +141,7 @@ type EmailRow = {
   staff: { name: string };
 };
 
-function emailData(row: EmailRow, cancelToken?: string): BookingEmailData {
+export function emailData(row: EmailRow, cancelToken?: string): BookingEmailData {
   const siteUrl = getSiteUrl();
   return {
     customerName: row.customer_name,

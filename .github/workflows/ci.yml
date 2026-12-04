@@ -50,6 +50,8 @@ jobs:
           echo "::add-mask::$SECRET_KEY"
           admin_password="$(openssl rand -hex 16)"
           demo_password="$(openssl rand -hex 16)"
+          cron_secret="$(openssl rand -hex 24)"
+          echo "::add-mask::$cron_secret"
           echo "::add-mask::$admin_password"
           echo "::add-mask::$demo_password"
           {
@@ -62,6 +64,7 @@ jobs:
             echo "EMAIL_FROM=Aurora Studio <bookings@aurora.test>"
             echo "DEMO_ADMIN_EMAIL=demo-admin@aurora.test"
             echo "DEMO_ADMIN_PASSWORD=$demo_password"
+            echo "CRON_SECRET=$cron_secret"
             echo "E2E_ADMIN_EMAIL=e2e-admin@aurora.test"
             echo "E2E_ADMIN_PASSWORD=$admin_password"
             echo "E2E_SUPABASE_URL=$API_URL"

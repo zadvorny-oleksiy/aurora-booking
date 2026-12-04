@@ -20,6 +20,7 @@ export type Database = {
           customer_phone: string;
           ends_at: string;
           id: string;
+          reminder_sent_at: string | null;
           service_id: string;
           staff_id: string;
           starts_at: string;
@@ -37,6 +38,7 @@ export type Database = {
           customer_phone: string;
           ends_at: string;
           id?: string;
+          reminder_sent_at?: string | null;
           service_id: string;
           staff_id: string;
           starts_at: string;
@@ -53,6 +55,7 @@ export type Database = {
           customer_phone?: string;
           ends_at?: string;
           id?: string;
+          reminder_sent_at?: string | null;
           service_id?: string;
           staff_id?: string;
           starts_at?: string;
