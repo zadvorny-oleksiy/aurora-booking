@@ -21,6 +21,7 @@ export type Database = {
           ends_at: string;
           id: string;
           reminder_sent_at: string | null;
+          reschedule_count: number;
           service_id: string;
           staff_id: string;
           starts_at: string;
@@ -39,6 +40,7 @@ export type Database = {
           ends_at: string;
           id?: string;
           reminder_sent_at?: string | null;
+          reschedule_count?: number;
           service_id: string;
           staff_id: string;
           starts_at: string;
@@ -56,6 +58,7 @@ export type Database = {
           ends_at?: string;
           id?: string;
           reminder_sent_at?: string | null;
+          reschedule_count?: number;
           service_id?: string;
           staff_id?: string;
           starts_at?: string;
@@ -332,7 +335,12 @@ export type Database = {
         Returns: boolean;
       };
       get_busy_intervals: {
-        Args: { p_from: string; p_staff_ids: string[]; p_to: string };
+        Args: {
+          p_exclude_booking_id?: string;
+          p_from: string;
+          p_staff_ids: string[];
+          p_to: string;
+        };
         Returns: {
           ends_at: string;
           staff_id: string;

@@ -6,6 +6,7 @@ import { Suspense } from "react";
 
 import { signOut } from "@/app/(auth)/actions";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { bookingRules } from "@/lib/booking-rules";
 import { getSalonTimeZone } from "@/lib/env";
 import { formatDate, formatTime } from "@/lib/format";
 import type { Enums } from "@/lib/supabase/database.types";
@@ -50,7 +51,7 @@ async function AccountDetails() {
     supabase.from("profiles").select("full_name, role").eq("id", auth.claims.sub).single(),
     supabase
       .from("bookings")
-      .select("id, status, starts_at, ends_at, services(name), staff(name)")
+      .select("id, status, starts_at, ends_at, reschedule_count, services(name), staff(name)")
       .eq("customer_id", auth.claims.sub)
       .order("starts_at", { ascending: false })
       .limit(50),
@@ -101,7 +102,18 @@ async function AccountDetails() {
                     {b.staff.name}
                   </span>
                 </div>
-                <CancelBookingButton bookingId={b.id} label={describe(b)} />
+                <div className="flex flex-wrap items-start gap-2">
+                  {b.reschedule_count < bookingRules.maxReschedules && (
+                    <Link
+                      href={`/account/bookings/${b.id}/reschedule`}
+                      className={buttonVariants({ variant: "outline" })}
+                      aria-label={`Reschedule ${describe(b)}`}
+                    >
+                      Reschedule
+                    </Link>
+                  )}
+                  <CancelBookingButton bookingId={b.id} label={describe(b)} />
+                </div>
               </li>
             ))}
           </ul>

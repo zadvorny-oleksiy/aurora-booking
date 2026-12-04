@@ -4,18 +4,10 @@ import { useRouter } from "next/navigation";
 import { useActionState, useEffect } from "react";
 
 import { FormField } from "@/components/form-field";
+import { SlotRadios, type SlotOption } from "@/components/slot-radios";
 import { Button } from "@/components/ui/button";
 
 import { submitBooking, type BookingFormState } from "./actions";
-
-type SlotOption = {
-  /** ISO start time in UTC — sent to the server, which re-checks it. */
-  start: string;
-  /** Local time label, e.g. "09:30". */
-  label: string;
-  /** For "any specialist": who is free at this time (shown as a hint). */
-  staffNames: string[];
-};
 
 const paymentOptions = [
   { value: "on_site", label: "Pay at the salon", hint: "Card or cash after your appointment." },
@@ -68,37 +60,7 @@ export function BookingForm({
       <input type="hidden" name="serviceId" value={serviceId} />
       <input type="hidden" name="staffId" value={staffId} />
 
-      <fieldset
-        className="grid gap-3"
-        aria-describedby={timeError ? "startsAt-error" : undefined}
-        aria-invalid={timeError ? true : undefined}
-      >
-        <legend className="mb-3 font-medium">Free times on {dateLabel}</legend>
-        <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 md:grid-cols-6">
-          {slots.map((slot) => (
-            <label key={slot.start} className="relative">
-              <input
-                type="radio"
-                name="startsAt"
-                value={slot.start}
-                required
-                className="peer sr-only"
-              />
-              <span
-                className="flex h-10 cursor-pointer items-center justify-center rounded-lg border text-sm font-medium tabular-nums transition-colors peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50 hover:bg-muted peer-checked:hover:bg-primary/90"
-                title={slot.staffNames.length ? `Free: ${slot.staffNames.join(", ")}` : undefined}
-              >
-                {slot.label}
-              </span>
-            </label>
-          ))}
-        </div>
-        {timeError && (
-          <p id="startsAt-error" className="text-sm text-destructive">
-            {timeError}
-          </p>
-        )}
-      </fieldset>
+      <SlotRadios slots={slots} legend={`Free times on ${dateLabel}`} error={timeError} />
 
       <fieldset className="grid gap-5 sm:max-w-sm">
         <legend className="mb-3 font-medium">Your details</legend>

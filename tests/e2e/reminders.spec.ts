@@ -22,7 +22,7 @@ test("the job is closed to anyone without the cron secret", async ({ request }) 
   expect(wrong.status()).toBe(401);
 });
 
-test("tomorrow's customers get one reminder, with a working cancel link", async ({ request }) => {
+test("tomorrow's customers get one reminder, with a working manage link", async ({ request }) => {
   const id = uniqueId();
   const email = `e2e-remind-${id}@example.com`;
   // Late evening tomorrow (salon time), outside working hours, so no other test competes for it.
@@ -52,7 +52,7 @@ test("tomorrow's customers get one reminder, with a working cancel link", async 
 
     const text = await waitForEmail(email, /^Reminder: Men's haircut tomorrow at/);
     expect(text).toContain("Specialist: Marco Silva");
-    const cancelUrl = /https?:\/\/\S+\/cancel\/[A-Za-z0-9_-]{43}/.exec(text)?.[0];
+    const cancelUrl = /https?:\/\/\S+\/manage\/[A-Za-z0-9_-]{43}/.exec(text)?.[0];
     expect(cancelUrl).toBeTruthy();
 
     // A second run does not send it again.

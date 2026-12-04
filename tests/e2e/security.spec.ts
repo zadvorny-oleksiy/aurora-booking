@@ -237,8 +237,10 @@ test.describe("HTTP", () => {
     expect(headers["x-powered-by"]).toBeUndefined();
   });
 
-  test("the cancellation page never leaks its token to other sites", async ({ request }) => {
-    const response = await request.get(`/cancel/${"A".repeat(43)}`);
-    expect(await response.text()).toContain('<meta name="referrer" content="no-referrer"');
+  test("pages with a booking token never leak it to other sites", async ({ request }) => {
+    for (const path of ["", "/reschedule"]) {
+      const response = await request.get(`/manage/${"A".repeat(43)}${path}`);
+      expect(await response.text()).toContain('<meta name="referrer" content="no-referrer"');
+    }
   });
 });

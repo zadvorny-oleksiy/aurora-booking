@@ -10,8 +10,8 @@ export type BookingEmailData = {
   priceCents: number;
   timeZone: string;
   siteUrl: string;
-  /** Present in the confirmation email only. */
-  cancelUrl?: string;
+  /** One-time link to move or cancel the booking (confirmation, reminder and "moved" emails). */
+  manageUrl?: string;
 };
 
 export type EmailContent = { subject: string; html: string; text: string };
@@ -65,36 +65,50 @@ function textDetails(d: BookingEmailData) {
     .join("\n");
 }
 
+const MANAGE_HINT = "You can move it to another time or cancel it until the appointment starts.";
+
+function manageHtml(d: BookingEmailData, note = "") {
+  if (!d.manageUrl) return "";
+  return `<p>Plans changed? <a href="${escapeHtml(d.manageUrl)}">Reschedule or cancel</a>. ${MANAGE_HINT} ${escapeHtml(note)}</p>`;
+}
+
+function manageText(d: BookingEmailData, note = "") {
+  if (!d.manageUrl) return "";
+  return `\n\nPlans changed? Reschedule or cancel: ${d.manageUrl}\n${MANAGE_HINT}${note ? ` ${note}` : ""}`;
+}
+
 export function bookingConfirmationEmail(d: BookingEmailData): EmailContent {
   const intro = `Hi ${d.customerName}, your appointment is booked.`;
-  const cancelHtml = d.cancelUrl
-    ? `<p>Can't make it? <a href="${escapeHtml(d.cancelUrl)}">Cancel your booking</a>. The link works until the appointment starts.</p>`
-    : "";
-  const cancelText = d.cancelUrl
-    ? `\n\nCan't make it? Cancel your booking: ${d.cancelUrl}\nThe link works until the appointment starts.`
-    : "";
-
   return {
     subject: `Booking confirmed: ${d.serviceName}, ${formatDate(zonedDate(new Date(d.startsAt), d.timeZone))}`,
-    html: layout("Booking confirmed", intro, d, cancelHtml),
-    text: `${intro}\n\n${textDetails(d)}${cancelText}\n\n${DEMO_NOTE}`,
+    html: layout("Booking confirmed", intro, d, manageHtml(d)),
+    text: `${intro}\n\n${textDetails(d)}${manageText(d)}\n\n${DEMO_NOTE}`,
   };
 }
 
-/** Sent the day before the appointment. Its cancel link replaces the one from the confirmation. */
+/** Sent the day before the appointment. Its link replaces the one from earlier emails. */
 export function bookingReminderEmail(d: BookingEmailData): EmailContent {
   const intro = `Hi ${d.customerName}, this is a reminder of your appointment tomorrow.`;
-  const cancelHtml = d.cancelUrl
-    ? `<p>Can't make it? <a href="${escapeHtml(d.cancelUrl)}">Cancel your booking</a> so someone else can take the time. This link replaces the one in your confirmation email.</p>`
-    : "";
-  const cancelText = d.cancelUrl
-    ? `\n\nCan't make it? Cancel your booking so someone else can take the time: ${d.cancelUrl}\nThis link replaces the one in your confirmation email.`
-    : "";
-
+  const note = "This link replaces the one in your earlier email.";
   return {
     subject: `Reminder: ${d.serviceName} tomorrow at ${formatTime(d.startsAt, d.timeZone)}`,
-    html: layout("See you tomorrow", intro, d, cancelHtml),
-    text: `${intro}\n\n${textDetails(d)}${cancelText}\n\n${DEMO_NOTE}`,
+    html: layout("See you tomorrow", intro, d, manageHtml(d, note)),
+    text: `${intro}\n\n${textDetails(d)}${manageText(d, note)}\n\n${DEMO_NOTE}`,
+  };
+}
+
+/** Sent after the customer moved the booking. Its link replaces the one from earlier emails. */
+export function bookingRescheduledEmail(
+  d: BookingEmailData,
+  previousStartsAt: string,
+): EmailContent {
+  const was = `${formatDate(zonedDate(new Date(previousStartsAt), d.timeZone))}, ${formatTime(previousStartsAt, d.timeZone)}`;
+  const intro = `Hi ${d.customerName}, your appointment has been moved. It was on ${was}; the new time is below.`;
+  const note = "This link replaces the one in your earlier email.";
+  return {
+    subject: `Booking moved: ${d.serviceName}, ${formatDate(zonedDate(new Date(d.startsAt), d.timeZone))} at ${formatTime(d.startsAt, d.timeZone)}`,
+    html: layout("Booking moved", intro, d, manageHtml(d, note)),
+    text: `${intro}\n\n${textDetails(d)}${manageText(d, note)}\n\n${DEMO_NOTE}`,
   };
 }
 

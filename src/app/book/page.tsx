@@ -4,26 +4,18 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { z } from "zod";
 
-import { buttonVariants } from "@/components/ui/button";
-import { bookingRules } from "@/lib/booking-rules";
+import { bookableDate, DateNav } from "@/components/date-nav";
 import { getSalonTimeZone } from "@/lib/env";
-import {
-  formatCalendarChip,
-  formatDate,
-  formatDuration,
-  formatPrice,
-  formatTime,
-} from "@/lib/format";
+import { formatDate, formatDuration, formatPrice, formatTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { staffChoiceSchema } from "@/lib/validation/booking";
-import { addDays, parseIsoDate, zonedDate } from "@/lib/zoned-time";
+import { zonedDate } from "@/lib/zoned-time";
 import { getAvailability } from "@/server/availability";
 import { getServices, getStaffForService, type Service, type StaffMember } from "@/server/catalog";
 import { getPaymentProvider } from "@/server/payments";
 import { createClient } from "@/server/supabase";
 
 import { BookingForm } from "./booking-form";
-import { DateStrip } from "./date-strip";
 import { StepIndicator } from "./step-indicator";
 
 export const metadata: Metadata = { title: "Book an appointment" };
@@ -147,16 +139,7 @@ async function TimeStep({
   await io();
   const timeZone = getSalonTimeZone();
   const today = zonedDate(new Date(), timeZone);
-  const lastDay = addDays(today, bookingRules.maxDaysAhead);
-  const date =
-    requestedDate && requestedDate >= today && requestedDate <= lastDay ? requestedDate : today;
-
-  // The calendar shows `calendarDays` days at a time, starting from today.
-  const page = Math.floor(daysBetween(today, date) / bookingRules.calendarDays);
-  const firstShown = addDays(today, page * bookingRules.calendarDays);
-  const days = Array.from({ length: bookingRules.calendarDays }, (_, i) =>
-    addDays(firstShown, i),
-  ).filter((d) => d <= lastDay);
+  const { date, lastDay } = bookableDate(requestedDate, today);
 
   const base = `/book?service=${service.id}&staff=${staffChoice}`;
   const staffName =
@@ -191,45 +174,7 @@ async function TimeStep({
         </p>
       </div>
 
-      <nav aria-label="Choose a date" className="grid gap-2">
-        <div className="flex items-center justify-between text-sm">
-          {page > 0 ? (
-            <Link
-              href={`${base}&date=${addDays(firstShown, -bookingRules.calendarDays)}`}
-              className={buttonVariants({ variant: "ghost", size: "sm" })}
-            >
-              ← Earlier dates
-            </Link>
-          ) : (
-            <span />
-          )}
-          {addDays(firstShown, bookingRules.calendarDays) <= lastDay && (
-            <Link
-              href={`${base}&date=${addDays(firstShown, bookingRules.calendarDays)}`}
-              className={buttonVariants({ variant: "ghost", size: "sm" })}
-            >
-              Later dates →
-            </Link>
-          )}
-        </div>
-        <DateStrip selected={date}>
-          {days.map((d) => (
-            <li key={d}>
-              <Link
-                href={`${base}&date=${d}`}
-                aria-current={d === date ? "date" : undefined}
-                className={cn(
-                  buttonVariants({ variant: d === date ? "default" : "outline" }),
-                  "h-auto min-w-16 flex-col gap-0 px-3 py-2",
-                )}
-              >
-                <span className="text-xs font-normal">{formatCalendarChip(d).weekday}</span>
-                <span>{formatCalendarChip(d).day}</span>
-              </Link>
-            </li>
-          ))}
-        </DateStrip>
-      </nav>
+      <DateNav today={today} lastDay={lastDay} date={date} href={(d) => `${base}&date=${d}`} />
 
       <BookingForm
         key={date}
@@ -249,14 +194,6 @@ async function TimeStep({
         Times are shown in the salon&apos;s time zone ({timeZone}).
       </p>
     </section>
-  );
-}
-
-function daysBetween(from: string, to: string) {
-  const a = parseIsoDate(from);
-  const b = parseIsoDate(to);
-  return Math.round(
-    (Date.UTC(b.year, b.month - 1, b.day) - Date.UTC(a.year, a.month - 1, a.day)) / 86_400_000,
   );
 }
 

@@ -34,3 +34,6 @@ export const paymentMethodSchema = z.enum(["on_site", "online"], {
 export const cancelTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 
 export const bookingIdSchema = z.uuid();
+
+/** A new start time for an existing booking (ISO, UTC). */
+export const rescheduleStartSchema = z.iso.datetime({ message: "Choose a new time." });

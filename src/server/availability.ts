@@ -15,10 +15,13 @@ const DAY_MIN = 24 * 60;
  * Runs as a guest (publishable key + RLS): free slots are the same for everyone. Busy times come
  * from `get_busy_intervals`, which exposes time ranges only. Returns an empty list for unknown or
  * inactive services/staff.
+ *
+ * `excludeBookingId`: when a booking is being moved, its own time does not count as busy.
  */
 export async function getAvailability(
   input: AvailabilityQuery,
   now = new Date(),
+  options: { excludeBookingId?: string } = {},
 ): Promise<AvailableSlot[]> {
   const { serviceId, staffId, date } = availabilityQuerySchema.parse(input);
   const timeZone = getSalonTimeZone();
@@ -54,6 +57,7 @@ export async function getAvailability(
       p_staff_ids: staffIds,
       p_from: dayStart.toISOString(),
       p_to: dayEnd.toISOString(),
+      p_exclude_booking_id: options.excludeBookingId,
     }),
   ]);
   if (hoursResult.error) throw hoursResult.error;

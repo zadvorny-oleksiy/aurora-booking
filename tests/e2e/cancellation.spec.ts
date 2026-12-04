@@ -18,7 +18,7 @@ test("book → receive the email → cancel with the link (once)", async ({ brow
 
   const email = await waitForEmail(`e2e-${id}@example.com`, /^Booking confirmed: Brow shaping/);
   expect(email).toContain("Specialist: Sofia Kim");
-  const cancelUrl = /https?:\/\/\S+\/cancel\/[A-Za-z0-9_-]{43}/.exec(email)?.[0];
+  const cancelUrl = /https?:\/\/\S+\/manage\/[A-Za-z0-9_-]{43}/.exec(email)?.[0];
   expect(cancelUrl).toBeTruthy();
 
   // Opening the link only shows the booking — it must not cancel by itself.
@@ -34,7 +34,7 @@ test("book → receive the email → cancel with the link (once)", async ({ brow
 });
 
 test("a made-up cancellation link does not reveal anything", async ({ page }) => {
-  await page.goto(`/cancel/${"A".repeat(43)}`);
+  await page.goto(`/manage/${"A".repeat(43)}`);
   await expect(page.getByText(/not valid or has already been used/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Cancel booking" })).toHaveCount(0);
 });

@@ -11,18 +11,25 @@ import { getBookingSummary } from "@/server/bookings";
 
 export const metadata: Metadata = { title: "Booking confirmed", robots: { index: false } };
 
-export default function BookingConfirmedPage({ params }: PageProps<"/book/confirmed/[id]">) {
+export default function BookingConfirmedPage({
+  params,
+  searchParams,
+}: PageProps<"/book/confirmed/[id]">) {
   return (
     <main className="mx-auto grid w-full max-w-xl flex-1 content-start gap-6 px-4 py-10 sm:px-6">
       <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
-        <Confirmation params={params} />
+        <Confirmation params={params} searchParams={searchParams} />
       </Suspense>
     </main>
   );
 }
 
-async function Confirmation({ params }: Pick<PageProps<"/book/confirmed/[id]">, "params">) {
+async function Confirmation({
+  params,
+  searchParams,
+}: Pick<PageProps<"/book/confirmed/[id]">, "params" | "searchParams">) {
   const { id } = await params;
+  const moved = (await searchParams).moved === "1";
   const parsedId = z.uuid().safeParse(id);
   if (!parsedId.success) notFound();
 
@@ -36,11 +43,13 @@ async function Confirmation({ params }: Pick<PageProps<"/book/confirmed/[id]">, 
     <>
       <div className="grid gap-2">
         <h1 className="text-3xl font-semibold tracking-tight">
-          {cancelled ? "Booking cancelled" : "Booking confirmed"}
+          {cancelled ? "Booking cancelled" : moved ? "Booking moved" : "Booking confirmed"}
         </h1>
         {!cancelled && (
           <p className="text-muted-foreground">
-            See you soon! We have emailed you the details and a link to cancel if your plans change.
+            {moved
+              ? "Your appointment now has the new time below. We have emailed you the details and a new link to change or cancel it."
+              : "See you soon! We have emailed you the details and a link to reschedule or cancel if your plans change."}
           </p>
         )}
       </div>

@@ -6,6 +6,8 @@ export const bookingRules = {
   minNoticeMin: 60,
   /** How far ahead customers can book. */
   maxDaysAhead: 60,
+  /** How many times a customer can move one booking online (after that: contact the salon). */
+  maxReschedules: 3,
   /** How many days the booking calendar shows at once. */
   calendarDays: 14,
   /** Prices are stored in minor units (cents) of this currency. */

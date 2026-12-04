@@ -24,7 +24,7 @@ export default async function AdminBookingPage({ params }: PageProps<"/admin/boo
   const { data: booking, error } = await context.supabase
     .from("bookings")
     .select(
-      "id, status, starts_at, ends_at, created_at, cancelled_at, customer_name, customer_email, customer_phone, customer_id, services(name, price_cents), staff(name), payments(status, provider)",
+      "id, status, starts_at, ends_at, created_at, cancelled_at, customer_name, customer_email, customer_phone, customer_id, reminder_sent_at, reschedule_count, services(name, price_cents), staff(name), payments(status, provider)",
     )
     .eq("id", id.data)
     .maybeSingle();
@@ -63,6 +63,18 @@ export default async function AdminBookingPage({ params }: PageProps<"/admin/boo
     [
       "Booked",
       `${formatDate(zonedDate(new Date(booking.created_at), timeZone))}, ${formatTime(booking.created_at, timeZone)}`,
+    ],
+    [
+      "Reminder",
+      booking.reminder_sent_at
+        ? `Sent ${formatDate(zonedDate(new Date(booking.reminder_sent_at), timeZone))}, ${formatTime(booking.reminder_sent_at, timeZone)}`
+        : "Not sent yet (sent the day before)",
+    ],
+    [
+      "Moved by customer",
+      booking.reschedule_count === 0
+        ? "No"
+        : `${booking.reschedule_count} ${booking.reschedule_count === 1 ? "time" : "times"}`,
     ],
   ];
 

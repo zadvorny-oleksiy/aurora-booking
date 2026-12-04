@@ -6,6 +6,7 @@ import { bookingRules } from "@/lib/booking-rules";
 import {
   bookingCancelledEmail,
   bookingConfirmationEmail,
+  bookingRescheduledEmail,
   type BookingEmailData,
 } from "@/lib/email-templates";
 import { getSalonTimeZone, getSiteUrl } from "@/lib/env";
@@ -102,6 +103,8 @@ export async function createBooking(
 
 export type BookingSummary = {
   id: string;
+  serviceId: string;
+  staffId: string;
   status: string;
   startsAt: string;
   endsAt: string;
@@ -109,7 +112,12 @@ export type BookingSummary = {
   priceCents: number;
   staffName: string;
   payment: PaymentState;
+  /** How many times the customer has moved this booking. */
+  rescheduleCount: number;
 };
+
+const summarySelect =
+  "id, service_id, staff_id, status, starts_at, ends_at, reschedule_count, services(name, price_cents), staff(name), payments(status)";
 
 /**
  * Non-personal details of a booking for the confirmation page (no name, email or phone).
@@ -119,9 +127,7 @@ export type BookingSummary = {
 export async function getBookingSummary(bookingId: string): Promise<BookingSummary | null> {
   const { data, error } = await createAdminClient()
     .from("bookings")
-    .select(
-      "id, status, starts_at, ends_at, services(name, price_cents), staff(name), payments(status)",
-    )
+    .select(summarySelect)
     .eq("id", bookingId)
     .maybeSingle();
   if (error) throw error;
@@ -130,7 +136,7 @@ export async function getBookingSummary(bookingId: string): Promise<BookingSumma
 }
 
 export const emailSelect =
-  "id, status, customer_name, customer_email, starts_at, ends_at, services(name, price_cents), staff(name), payments(status)";
+  "id, service_id, staff_id, reschedule_count, status, customer_name, customer_email, starts_at, ends_at, services(name, price_cents), staff(name), payments(status)";
 
 export type EmailRow = {
   customer_name: string;
@@ -152,7 +158,7 @@ export function emailData(row: EmailRow, cancelToken?: string): BookingEmailData
     priceCents: row.services.price_cents,
     timeZone: getSalonTimeZone(),
     siteUrl,
-    cancelUrl: cancelToken ? `${siteUrl}/cancel/${cancelToken}` : undefined,
+    manageUrl: cancelToken ? `${siteUrl}/manage/${cancelToken}` : undefined,
   };
 }
 
@@ -183,6 +189,9 @@ export type CancelLinkState =
 
 function toSummary(row: {
   id: string;
+  service_id: string;
+  staff_id: string;
+  reschedule_count: number;
   status: string;
   starts_at: string;
   ends_at: string;
@@ -192,6 +201,9 @@ function toSummary(row: {
 }): BookingSummary {
   return {
     id: row.id,
+    serviceId: row.service_id,
+    staffId: row.staff_id,
+    rescheduleCount: row.reschedule_count,
     status: row.status,
     startsAt: row.starts_at,
     endsAt: row.ends_at,
@@ -203,16 +215,14 @@ function toSummary(row: {
 }
 
 /**
- * What a cancellation link points to. Used tokens are cleared, so a link that was already used
+ * What a manage link (move or cancel, from the emails) points to. Used tokens are cleared, so a link that was already used
  * shows as "invalid" (it no longer identifies anything) — the page explains both cases.
  * Secret-key client: guests cannot read bookings through RLS; the token is the authorization.
  */
 export async function getBookingByCancelToken(token: string, now = new Date()) {
   const { data, error } = await createAdminClient()
     .from("bookings")
-    .select(
-      "id, status, starts_at, ends_at, cancel_token_expires_at, services(name, price_cents), staff(name), payments(status)",
-    )
+    .select(`${summarySelect}, cancel_token_expires_at`)
     .eq("cancel_token_hash", hashCancelToken(token))
     .maybeSingle();
   if (error) throw error;
@@ -273,4 +283,124 @@ export async function cancelCustomerBooking(bookingId: string, customerId: strin
 
   await sendCancellationEmail(data).catch((e) => console.error("[email] cancellation:", e));
   return true;
+}
+
+/** A signed-in customer's own booking (for the account's "Reschedule" page), or null. */
+export async function getCustomerBooking(bookingId: string, customerId: string) {
+  // Secret-key client only to read the payment status (customers cannot read payments);
+  // the customer_id filter limits it to the customer's own booking.
+  const { data, error } = await createAdminClient()
+    .from("bookings")
+    .select(summarySelect)
+    .eq("id", bookingId)
+    .eq("customer_id", customerId)
+    .maybeSingle();
+  if (error) throw error;
+  return data ? toSummary(data) : null;
+}
+
+/** Who is moving the booking: the holder of the email link, or the signed-in customer. */
+export type RescheduleTarget =
+  { kind: "token"; token: string } | { kind: "customer"; bookingId: string; customerId: string };
+
+export type RescheduleResult =
+  | { ok: true; bookingId: string; manageToken: string; previousStartsAt: string }
+  | { ok: false; reason: "not_allowed" | "limit_reached" | "slot_unavailable" };
+
+/**
+ * Moves a confirmed, not-yet-started booking to another free time of the same specialist.
+ *
+ * 1. Find the booking by its email token (hash) or by id + the signed-in customer.
+ * 2. Recalculate free times on the server, ignoring the booking's own current time.
+ * 3. One UPDATE moves it — but only if it is still confirmed, still at the time we read (nobody
+ *    moved it meanwhile) and under the move limit. The exclusion constraint rejects the new time if
+ *    it was taken a moment ago (23P01). The same UPDATE issues a new manage token (the old link
+ *    stops working) and clears `reminder_sent_at`, so the new day gets its own reminder.
+ *
+ * Secret-key client: customers and guests have no UPDATE privilege on bookings (by design).
+ */
+export async function rescheduleBooking(
+  target: RescheduleTarget,
+  newStartsAt: string,
+  now = new Date(),
+): Promise<RescheduleResult> {
+  const admin = createAdminClient();
+  let query = admin
+    .from("bookings")
+    .select("id, service_id, staff_id, starts_at, reschedule_count")
+    .eq("status", "confirmed")
+    .gt("starts_at", now.toISOString());
+  query =
+    target.kind === "token"
+      ? query
+          .eq("cancel_token_hash", hashCancelToken(target.token))
+          .gt("cancel_token_expires_at", now.toISOString())
+      : query.eq("id", target.bookingId).eq("customer_id", target.customerId);
+  const { data: booking, error } = await query.maybeSingle();
+  if (error) throw error;
+  if (!booking) return { ok: false, reason: "not_allowed" };
+  if (booking.reschedule_count >= bookingRules.maxReschedules) {
+    return { ok: false, reason: "limit_reached" };
+  }
+
+  const startsAt = new Date(newStartsAt);
+  const slots = await getAvailability(
+    {
+      serviceId: booking.service_id,
+      staffId: booking.staff_id,
+      date: zonedDate(startsAt, getSalonTimeZone()),
+    },
+    now,
+    { excludeBookingId: booking.id },
+  );
+  const slot = slots.find((s) => new Date(s.start).getTime() === startsAt.getTime());
+  if (!slot || new Date(slot.start).getTime() === new Date(booking.starts_at).getTime()) {
+    return { ok: false, reason: "slot_unavailable" };
+  }
+
+  const manage = createCancelToken();
+  const { data: moved, error: updateError } = await admin
+    .from("bookings")
+    .update({
+      starts_at: slot.start,
+      ends_at: slot.end,
+      cancel_token_hash: manage.hash,
+      cancel_token_expires_at: slot.start,
+      reminder_sent_at: null,
+      reschedule_count: booking.reschedule_count + 1,
+    })
+    .eq("id", booking.id)
+    .eq("status", "confirmed")
+    .eq("starts_at", booking.starts_at)
+    .eq("reschedule_count", booking.reschedule_count)
+    .select("id")
+    .maybeSingle();
+  if (updateError?.code === EXCLUSION_VIOLATION) return { ok: false, reason: "slot_unavailable" };
+  if (updateError) throw updateError;
+  if (!moved) return { ok: false, reason: "not_allowed" };
+
+  return {
+    ok: true,
+    bookingId: booking.id,
+    manageToken: manage.token,
+    previousStartsAt: booking.starts_at,
+  };
+}
+
+/** Emails the new time and the new manage link after a move. */
+export async function sendRescheduledEmail(
+  bookingId: string,
+  manageToken: string,
+  previousStartsAt: string,
+) {
+  const { data, error } = await createAdminClient()
+    .from("bookings")
+    .select(emailSelect)
+    .eq("id", bookingId)
+    .single();
+  if (error) throw error;
+  await sendEmail(
+    data.customer_email,
+    bookingRescheduledEmail(emailData(data, manageToken), previousStartsAt),
+  );
 }
