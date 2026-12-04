@@ -153,7 +153,7 @@ export async function getBookingSummary(
 }
 
 export const emailSelect =
-  "id, service_id, staff_id, reschedule_count, status, customer_name, customer_email, telegram_chat_id, locale, starts_at, ends_at, services(name, name_uk, price_cents), staff(name), payments(status)";
+  "id, service_id, staff_id, reschedule_count, status, customer_id, customer_name, customer_email, telegram_chat_id, locale, starts_at, ends_at, services(name, name_uk, price_cents), staff(name), payments(status)";
 
 export type EmailRow = {
   id: string;

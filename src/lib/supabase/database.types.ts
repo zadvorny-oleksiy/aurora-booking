@@ -167,6 +167,37 @@ export type Database = {
         };
         Relationships: [];
       };
+      push_tokens: {
+        Row: {
+          created_at: string;
+          id: string;
+          last_seen_at: string;
+          locale: string;
+          platform: string;
+          token: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          id?: string;
+          last_seen_at?: string;
+          locale?: string;
+          platform: string;
+          token: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          last_seen_at?: string;
+          locale?: string;
+          platform?: string;
+          token?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       services: {
         Row: {
           created_at: string;
@@ -383,6 +414,10 @@ export type Database = {
           staff_id: string;
           starts_at: string;
         }[];
+      };
+      register_push_token: {
+        Args: { p_locale: string; p_platform: string; p_token: string };
+        Returns: undefined;
       };
     };
     Enums: {

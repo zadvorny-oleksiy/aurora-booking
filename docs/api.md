@@ -103,3 +103,15 @@ after the response.
 
 Someone else's booking id answers `404`, exactly like an id that does not exist: the API does not reveal that it
 exists. Tested in [tests/e2e/api.spec.ts](../tests/e2e/api.spec.ts).
+
+## Push notifications
+
+The app registers its Expo push token with `PUT /me/push-token`. Tokens live in `push_tokens` (RLS: a user sees and
+deletes only their own; registering goes through the `register_push_token` SQL function, so a phone moves to whoever
+signed in on it last). The server sends through the Expo push service:
+
+- the day-before reminder (the same daily job as the reminder email);
+- "cancelled by the salon", when an admin cancels an upcoming booking.
+
+Each notification carries `data.url = /bookings/<id>`, which the app opens when it is tapped. Tokens that Expo reports
+as `DeviceNotRegistered` are deleted. A failed push is logged and never undoes the action that caused it.

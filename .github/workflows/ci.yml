@@ -72,6 +72,8 @@ jobs:
             echo "TELEGRAM_BOT_USERNAME=AuroraE2EBot"
             echo "TELEGRAM_WEBHOOK_SECRET=$telegram_secret"
             echo "TELEGRAM_API_URL=http://127.0.0.1:54399"
+            # Push notifications go to a fake Expo push service that the e2e test starts.
+            echo "EXPO_PUSH_API_URL=http://127.0.0.1:54398"
             echo "E2E_ADMIN_EMAIL=e2e-admin@aurora.test"
             echo "E2E_ADMIN_PASSWORD=$admin_password"
             echo "E2E_SUPABASE_URL=$API_URL"

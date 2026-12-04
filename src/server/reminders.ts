@@ -6,13 +6,14 @@ import { reminderWindow } from "@/lib/reminders";
 import { emailData, emailSelect } from "@/server/bookings";
 import { createCancelToken } from "@/server/cancel-tokens";
 import { sendEmail } from "@/server/email";
+import { notifyPush } from "@/server/push";
 import { createAdminClient } from "@/server/supabase-admin";
 import { notifyTelegram } from "@/server/telegram/notify";
 
 export type ReminderRunResult = { date: string; sent: number; failed: number };
 
 /**
- * Emails a reminder (and sends it to Telegram, if the booking is linked) to everyone with a confirmed appointment tomorrow (salon time).
+ * Emails a reminder (and sends it to Telegram and the mobile app, if linked) to everyone with a confirmed appointment tomorrow (salon time).
  *
  * Each booking is claimed with one UPDATE that also checks `reminder_sent_at is null`, so two runs
  * at the same time can never send the same reminder twice. The same UPDATE issues a fresh cancel
@@ -60,6 +61,7 @@ export async function sendDueReminders(now = new Date()): Promise<ReminderRunRes
       await Promise.all([
         sendEmail(row.customer_email, bookingReminderEmail(emailData(row, cancel.token))),
         notifyTelegram(row, "reminder", cancel.token),
+        notifyPush(row, "reminder"),
       ]);
       sent++;
     } catch (e) {

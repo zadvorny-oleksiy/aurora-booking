@@ -10,6 +10,7 @@ import { parseTimeOfDay, zonedTimeToUtc } from "@/lib/zoned-time";
 import { requireAdminWriter } from "@/server/admin";
 import { sendBookingConfirmation } from "@/server/bookings";
 import { createCancelToken } from "@/server/cancel-tokens";
+import { notifyPush } from "@/server/push";
 
 const EXCLUSION_VIOLATION = "23P01";
 
@@ -35,7 +36,14 @@ export async function updateBookingStatus(
   const { bookingId, status } = parsed.data;
 
   const cancelled = status === "cancelled";
-  const { error } = await auth.context.supabase
+  const { supabase } = auth.context;
+  // Only an upcoming confirmed booking that the salon cancels now triggers a notification.
+  const { data: before } = await supabase
+    .from("bookings")
+    .select("status, starts_at")
+    .eq("id", bookingId)
+    .maybeSingle();
+  const { data: updated, error } = await supabase
     .from("bookings")
     .update({
       status,
@@ -43,12 +51,22 @@ export async function updateBookingStatus(
       // A cancelled booking's email link must stop working.
       ...(cancelled ? { cancel_token_hash: null } : {}),
     })
-    .eq("id", bookingId);
+    .eq("id", bookingId)
+    .select("id, customer_id, starts_at, services(name, name_uk), staff(name)")
+    .maybeSingle();
 
   if (error?.code === EXCLUSION_VIOLATION) {
     return { error: t.admin.booking.cannotRestore };
   }
   if (error) throw error;
+
+  const salonCancelled =
+    cancelled &&
+    before?.status === "confirmed" &&
+    new Date(before.starts_at).getTime() > Date.now() &&
+    updated;
+  // Tell the customer's phone (if they use the app); after the response, never blocking it.
+  if (salonCancelled) after(() => notifyPush(salonCancelled, "cancelled_by_salon"));
 
   revalidateLocalized("/admin", "layout");
   return { message: t.admin.booking.statusSaved };
